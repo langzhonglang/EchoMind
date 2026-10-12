@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EchoMind · AI 个性化歌单生成器</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="bg-orbs"><span></span><span></span><span></span></div>
+
+<!-- ============ 顶栏 ============ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">◉</div>
+    <div>
+      <h1>EchoMind</h1>
+      <p>AI 个性化歌单生成器 · Demo</p>
+    </div>
+  </div>
+  <div class="status">
+    <span class="dot"></span><span id="statusText">引擎就绪</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============ 左：AI 控制台 ============ -->
+  <section class="panel console">
+    <h2 class="panel-title">① 告诉 AI 你现在的状态</h2>
+
+    <textarea id="prompt" spellcheck="false"
+      placeholder="例如：深夜一个人写代码，想听点安静专注的中文歌…">深夜一个人写代码，想要安静专注一点的中文歌</textarea>
+
+    <div class="preset-row" id="presets"></div>
+
+    <h3 class="sub">情绪</h3>
+    <div class="chips" id="moodChips"></div>
+
+    <h3 class="sub">场景</h3>
+    <div class="chips" id="sceneChips"></div>
+
+    <h3 class="sub">风格</h3>
+    <div class="chips" id="genreChips"></div>
+
+    <div class="sliders">
+      <label>
+        <span>能量值 <b id="energyVal">50</b></span>
+        <input type="range" id="energy" min="0" max="100" value="50" />
+      </label>
+      <label>
+        <span>歌单长度 <b id="countVal">8</b> 首</span>
+        <input type="range" id="count" min="4" max="12" value="8" />
+      </label>
+    </div>
+
+    <div class="row">
+      <select id="lang">
+        <option value="any">语种：不限</option>
+        <option value="华语">华语</option>
+        <option value="英语">英语</option>
+        <option value="纯音乐">纯音乐</option>
+      </select>
+      <button class="btn primary" id="generate">✨ 生成我的歌单</button>
+    </div>
+
+    <p class="hint">Demo 内所有歌曲均为虚构数据，用于演示推荐流程。</p>
+  </section>
+
+  <!-- ============ 右：结果 ============ -->
+  <section class="panel result">
+    <div class="result-head">
+      <h2 class="panel-title">② AI 生成结果</h2>
+    </div>
+
+    <div class="insight" id="insight">还没有歌单，先在左边描述一下你的心情吧。</div>
+    <ul class="playlist" id="playlist"></ul>
+
+    <div class="thinking" id="thinking" hidden>
+      <div class="think-inner">
+        <div class="spinner"></div>
+        <p id="thinkText">正在解析语义…</p>
+        <div class="think-bar"><i id="thinkBar"></i></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ 底部播放器 ============ -->
+<footer class="player" id="player">
+  <div class="now">
+    <div class="cover" id="cover"><span>♪</span></div>
+    <div class="meta">
+      <div class="title" id="pTitle">未选择歌曲</div>
+      <div class="artist" id="pArtist">—</div>
+    </div>
+  </div>
+
+  <div class="center">
+    <div class="controls">
+      <button class="icon" id="prev" title="上一首">⏮</button>
+      <button class="icon play" id="playBtn" title="播放 / 暂停">▶</button>
+      <button class="icon" id="next" title="下一首">⏭</button>
+    </div>
+    <div class="timeline">
+      <span id="cur">0:00</span>
+      <div class="bar" id="seekBar"><i id="seekFill"></i><b id="seekKnob"></b></div>
+      <span id="dur">0:00</span>
+    </div>
+  </div>
+
+  <div class="right">
+    <canvas id="viz" width="220" height="56"></canvas>
+    <div class="volume">
+      <span>🔊</span>
+      <input type="range" id="volume" min="0" max="100" value="80" />
+    </div>
+  </div>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/player.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
