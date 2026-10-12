@@ -70,6 +70,10 @@
   <section class="panel result">
     <div class="result-head">
       <h2 class="panel-title">② AI 生成结果</h2>
+      <div class="result-actions">
+        <button class="btn ghost" id="shuffleBtn">换一批</button>
+        <button class="btn ghost" id="exportBtn">导出</button>
+      </div>
     </div>
 
     <div class="insight" id="insight">还没有歌单，先在左边描述一下你的心情吧。</div>
@@ -97,9 +101,11 @@
 
   <div class="center">
     <div class="controls">
+      <button class="icon" id="shuffle" title="随机播放">🔀</button>
       <button class="icon" id="prev" title="上一首">⏮</button>
       <button class="icon play" id="playBtn" title="播放 / 暂停">▶</button>
       <button class="icon" id="next" title="下一首">⏭</button>
+      <button class="icon" id="repeat" title="循环模式">🔁</button>
     </div>
     <div class="timeline">
       <span id="cur">0:00</span>

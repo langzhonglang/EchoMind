@@ -22,8 +22,11 @@ const AIEngine = (function () {
     { keys:['深夜','凌晨','熬夜','失眠','睡不着','夜里','半夜'],
       moods:['深夜','孤独'], scenes:['深夜'], energy:-18, label:'深夜时段' },
 
-    { keys:['治愈','温暖','疗愈','解压','放松','心情不好','难过','emo'],
+    { keys:['治愈','温暖','疗愈','解压','放松'],
       moods:['治愈'], scenes:['独处'], energy:-10, label:'治愈需求' },
+
+    { keys:['emo','难过','心情不好','伤感','失落','想哭'],
+      moods:['忧郁'], scenes:['独处'], energy:-12, label:'低落情绪' },
 
     { keys:['元气','开心','兴奋','活力','起床','元气满满','好心情'],
       moods:['元气'], energy:+14, label:'元气满满' },
@@ -37,7 +40,7 @@ const AIEngine = (function () {
     { keys:['健身','跑步','运动','撸铁','锻炼','燃脂','打球'],
       moods:['热血'], scenes:['健身'], energy:+28, label:'运动燃脂' },
 
-    { keys:['睡前','入睡','助眠','冥想','哄睡'],
+    { keys:['睡前','睡觉','睡了','入睡','助眠','冥想','哄睡','晚安'],
       moods:['平静'], scenes:['睡前'], energy:-24, label:'睡前放松' },
 
     { keys:['雨天','下雨','阴天','雨声'],
@@ -64,8 +67,8 @@ const AIEngine = (function () {
     { keys:['热血','励志','奋斗','加油','力量','燃起来'],
       moods:['热血'], energy:+24, label:'热血励志' },
 
-    { keys:['慢歌','舒缓','柔和','不吵','轻一点','温柔','安静一点'],
-      tempo:'slow', energy:-14, label:'节奏舒缓' },
+    { keys:['慢歌','舒缓','柔和','不吵','轻一点','安静','静一点'],
+      moods:['平静'], tempo:'slow', energy:-14, label:'节奏舒缓' },
 
     { keys:['快歌','节奏感','带感','律动','动感'],
       tempo:'fast', energy:+18, label:'节奏动感' },
@@ -183,6 +186,9 @@ const AIEngine = (function () {
 
   /* ---------------- 3. 召回 + 重排 ---------------- */
   function recommend(profile, library, count, seed) {
+    // 异常处理：曲库缺失或为空时返回空结果，交由调用方提示用户，不抛出异常
+    if (!Array.isArray(library) || library.length === 0) return [];
+
     const scored = library.map(function (song) {
       const r = scoreSong(song, profile);
       return Object.assign({}, song, {
@@ -194,13 +200,16 @@ const AIEngine = (function () {
     const want = Math.max(1, Math.min(count, library.length));
     const picked = [];
     const artistUsed = {};      // 同一歌手重复出现要扣分 → 保证多样性
+    const MAX_PER_ARTIST = 2;
     const pool = scored.slice();
 
     while (picked.length < want && pool.length) {
       let bestIdx = 0, bestVal = -Infinity;
       for (let i = 0; i < pool.length; i++) {
-        const penalty = (artistUsed[pool[i].artist] || 0) * 14;
-        const val = pool[i]._score - penalty;
+        const used = artistUsed[pool[i].artist] || 0;
+        // 每重复一次扣 20 分；超过上限的歌手压到底（仅在没得选时才会被选中）
+        let val = pool[i]._score - used * 20;
+        if (used >= MAX_PER_ARTIST) val -= 999;
         if (val > bestVal) { bestVal = val; bestIdx = i; }
       }
       const chosen = pool.splice(bestIdx, 1)[0];
@@ -229,6 +238,10 @@ const AIEngine = (function () {
     if (profile.genres.length) parts.push('风格 · ' + profile.genres.slice(0, 2).join('/'));
     if (profile.lang !== 'any') parts.push('语种 · ' + profile.lang);
     parts.push('能量目标 · ' + Math.round(profile.energy));
+
+    if (!list.length) {
+      return '没有找到符合条件的歌曲，请调整描述或减少筛选条件后重试。';
+    }
 
     let head = 'AI 从你的描述里读到了：' + parts.join('　|　') + '。';
     if (profile.hits.length) {
