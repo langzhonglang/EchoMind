@@ -1,0 +1,310 @@
+"""EchoMind HTTP 服务：静态前端 + /api 接口（标准库实现，无第三方依赖）。"""
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import mimetypes
+import os
+import sys
+import threading
+import time
+import traceback
+import uuid
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from echomind.agent import Agent
+from echomind.catalog import Catalog
+from echomind.config import Settings, load_settings
+from echomind.knowledge import KnowledgeBase
+from echomind.llm import build_llm
+from echomind.textutil import truncate
+
+
+def configure_logging(settings: Settings) -> logging.Logger:
+    settings.log_dir.mkdir(parents=True, exist_ok=True)
+    logger = logging.getLogger("echomind")
+    logger.setLevel(logging.INFO)
+    if logger.handlers:
+        return logger
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S")
+    file_handler = logging.FileHandler(settings.log_dir / "app.log", encoding="utf-8")
+    file_handler.setFormatter(fmt)
+    console = logging.StreamHandler()
+    console.setFormatter(fmt)
+    logger.addHandler(file_handler)
+    logger.addHandler(console)
+    return logger
+
+
+class Service:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.logger = configure_logging(settings)
+        self.catalog = Catalog(settings.catalog_path)
+        self.kb = KnowledgeBase(settings.knowledge_dir, settings.knowledge_index_path)
+        self.llm = build_llm(settings)
+        self.agent = Agent(settings, self.catalog, self.kb, self.llm)
+        self._lock = threading.Lock()
+        self.logger.info(
+            "EchoMind 启动 provider=%s model=%s catalog=%s chunks=%s",
+            settings.provider, settings.model, self.catalog.stats, self.kb.stats,
+        )
+
+    def health(self) -> dict:
+        data = self.agent.health()
+        data["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        return data
+
+    def generate(self, query: str, filters: dict, plan_version: str = "v2") -> dict:
+        with self._lock:
+            return self.agent.generate(query, filters, plan_version=plan_version)
+
+    def ask(self, question: str, k: int = 4) -> dict:
+        with self._lock:
+            result = self.agent.ask(question, k=k)
+        result.pop("_debug_context", None)
+        result.pop("_debug_messages", None)
+        return result
+
+    def knowledge(self) -> dict:
+        return {
+            "ok": True,
+            "stats": self.kb.stats,
+            "samples": self.kb.sample_chunks(5),
+        }
+
+    def songs(self) -> dict:
+        return {"ok": True, "stats": self.catalog.stats, "songs": self.catalog.songs}
+
+    def reload_knowledge(self) -> dict:
+        self.kb.reload(rebuild=True)
+        return {"ok": True, "stats": self.kb.stats}
+
+
+class EchoMindHandler(BaseHTTPRequestHandler):
+    server_version = "EchoMind/2.0"
+
+    # 由 create_server 注入
+    service: Service
+    root: Path
+
+    def log_message(self, fmt: str, *args) -> None:
+        # 默认访问日志太吵，统一记录到 app.log
+        if self.path.startswith("/api/"):
+            self.service.logger.info("HTTP %s %s", self.command, self.path)
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, status: int, code: str, message: str, request_id: str = "") -> None:
+        self._send_json(status, {"ok": False, "error": {"code": code, "message": message}, "request_id": request_id})
+
+    def _read_json(self) -> dict:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return {}
+        if length > self.service.settings.request_body_limit:
+            raise ValueError("请求体超过 64KB 限制")
+        raw = self.rfile.read(length)
+        try:
+            value = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("请求体不是合法 JSON：" + str(exc)) from exc
+        if not isinstance(value, dict):
+            raise ValueError("请求体必须是 JSON 对象")
+        return value
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(HTTPStatus.NO_CONTENT)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/api/health":
+            self._send_json(200, self.service.health())
+            return
+        if path == "/api/knowledge":
+            self._send_json(200, self.service.knowledge())
+            return
+        if path == "/api/songs":
+            self._send_json(200, self.service.songs())
+            return
+        if path == "/api/demo":
+            self._send_json(200, {
+                "ok": True,
+                "presets": [
+                    {"label": "深夜写代码", "text": "深夜一个人在写代码，想要安静专注一点的中文歌"},
+                    {"label": "周末咖啡馆", "text": "周末下午在咖啡馆看书，想要慵懒治愈的"},
+                    {"label": "跑步燃脂", "text": "跑步健身，要节奏感强、很燃的"},
+                    {"label": "雨天 emo", "text": "下雨天有点emo，想听忧郁的慢歌"},
+                    {"label": "公路旅行", "text": "自驾旅行在路上，想要元气好听的流行歌"},
+                    {"label": "睡前助眠", "text": "准备睡觉了，要很安静的纯音乐"},
+                ],
+                "questions": [
+                    "深夜写代码为什么适合 60–90 BPM 的歌？",
+                    "健身歌单的 BPM 和能量区间是多少？",
+                    "周杰伦的《夜曲》在曲库里是什么风格？",
+                ],
+            })
+            return
+        self._serve_static(path)
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        request_id = uuid.uuid4().hex[:10]
+        started = time.time()
+        try:
+            body = self._read_json()
+            if path == "/api/generate":
+                query = str(body.get("query") or "").strip()
+                if len(query) > 2000:
+                    self._error(413, "QUERY_TOO_LONG", "描述不能超过 2000 字", request_id)
+                    return
+                filters = body.get("filters") if isinstance(body.get("filters"), dict) else {}
+                version = str(body.get("plan_version") or "v2")
+                result = self.service.generate(query, filters, plan_version=version)
+                self._send_json(200, result)
+            elif path == "/api/ask":
+                question = str(body.get("question") or "").strip()
+                if not question:
+                    self._error(400, "EMPTY_QUESTION", "请输入问题", request_id)
+                    return
+                if len(question) > 1000:
+                    self._error(413, "QUESTION_TOO_LONG", "问题不能超过 1000 字", request_id)
+                    return
+                try:
+                    k = int(body.get("k") or 4)
+                except (TypeError, ValueError):
+                    k = 4
+                result = self.service.ask(question, k=max(1, min(k, 6)))
+                self._send_json(200, result)
+            elif path == "/api/knowledge/reload":
+                self._send_json(200, self.service.reload_knowledge())
+            else:
+                self._error(404, "NOT_FOUND", "接口不存在", request_id)
+                return
+            elapsed = int((time.time() - started) * 1000)
+            self.service.logger.info(
+                "API %s status=200 ms=%s query=%s",
+                path, elapsed, truncate(body.get("query") or body.get("question") or "", 60),
+            )
+        except ValueError as exc:
+            self._error(400, "BAD_REQUEST", str(exc), request_id)
+        except Exception as exc:
+            self.service.logger.error("API %s failed: %s\n%s", path, exc, traceback.format_exc())
+            self._error(500, "INTERNAL_ERROR", "服务内部错误：" + truncate(exc, 160), request_id)
+
+    def _serve_static(self, path: str) -> None:
+        if path in {"", "/"}:
+            path = "/index.html"
+        rel = path.lstrip("/")
+        candidate = (self.root / rel).resolve()
+        try:
+            candidate.relative_to(self.root.resolve())
+        except ValueError:
+            self._error(403, "FORBIDDEN", "非法路径")
+            return
+        if not candidate.is_file():
+            self._error(404, "NOT_FOUND", "文件不存在")
+            return
+        mime, _ = mimetypes.guess_type(str(candidate))
+        if candidate.suffix.lower() in {".html", ".css", ".js", ".json", ".svg", ".png", ".jpg", ".webp"}:
+            mime = {
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".js": "application/javascript; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".jpg": "image/jpeg",
+                ".webp": "image/webp",
+            }.get(candidate.suffix.lower(), mime or "application/octet-stream")
+        body = candidate.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache" if candidate.suffix == ".html" else "public, max-age=300")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def create_server(settings: Settings | None = None, host: str | None = None, port: int | None = None) -> ThreadingHTTPServer:
+    settings = settings or load_settings()
+    service = Service(settings)
+    root = settings.root
+
+    class Handler(EchoMindHandler):
+        pass
+
+    Handler.service = service
+    Handler.root = root
+    server = ThreadingHTTPServer((host or settings.host, port or settings.port), Handler)
+    server.daemon_threads = True
+    server.service = service  # type: ignore[attr-defined]
+    return server
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="EchoMind AI 歌单生成器")
+    parser.add_argument("--host", default=None)
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--provider", choices=["auto", "cloud", "mock"], default=None)
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args(argv)
+
+    settings = load_settings()
+    if args.provider:
+        settings = Settings(**{**settings.__dict__, "provider": args.provider})
+    if args.host or args.port:
+        settings = Settings(**{**settings.__dict__, "host": args.host or settings.host, "port": args.port or settings.port})
+
+    server = create_server(settings, settings.host, settings.port)
+    host, port = server.server_address[:2]
+    url = f"http://{host}:{port}"
+    print("=" * 64)
+    print("EchoMind 2.0 · AI 歌单生成器")
+    print(f"页面：{url}")
+    print(f"健康检查：{url}/api/health")
+    print(f"Provider：{settings.provider} / {settings.model}")
+    print("按 Ctrl+C 停止")
+    print("=" * 64)
+    if not args.no_browser:
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n正在停止…")
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

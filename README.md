@@ -1,120 +1,172 @@
-# EchoMind · AI 个性化歌单生成器
+# EchoMind 2.0 · AI 个性化歌单生成器
 
-一个纯前端的 AI 歌单生成 + 播放器应用：用自然语言描述你的状态，
-「AI」解析出情绪 / 场景 / 风格标签，从曲库里召回并重排，生成带**匹配度**和
-**推荐理由**的个性化歌单，底部配一个带频谱可视化的播放器。
+EchoMind 是一个可运行的「自然语言 → 个性化歌单」应用。它用一个**真实的 LLM 规划器**理解用户状态，再由**本地 Agent 工具链**完成知识检索、曲库召回、多样性重排与输出校验，最后生成带匹配度、推荐理由和知识依据的歌单。
 
-## 版本历史
+> 2.0 的重点不是播放器，而是 **LLM / Context / RAG / Agent**。播放器保留为辅助演示，不加载真实音频，界面上标注为“模拟试听”。
 
-| 版本 | Tag | 说明 |
+## 1. 从 1.1 到 2.0 改了什么
+
+| 维度 | v1.1（旧版） | v2.0（本版） |
 | --- | --- | --- |
-| 可运行初版 | `v1.0.0` | 打通「输入描述 → 生成歌单 → 播放」最小骨架 |
-| 测试修订版 | `v1.1.0` | 补全导出 / 换一批 / 随机 / 循环；修复 2 个缺陷；新增日志与异常处理 |
+| AI 能力 | 浏览器里的 26 条关键词规则，没有任何模型调用 | Python 服务端调用 OpenAI 兼容云端模型，输出结构化 JSON 并校验 |
+| 架构 | 纯静态 HTML + JS | HTTP 服务 + Agent + LLM + RAG + 曲库/知识库模块 |
+| 推荐 | 前端规则打分 | LLM 规划画像 → 工具检索 → 确定性重排；模型不直接决定歌曲 |
+| 知识 | 无 | 5 篇自编策展资料、28 个带元数据片段、BM25 + 哈希向量混合检索 |
+| 可解释 | 推荐理由 | 推荐理由 + Top-k 片段 + `[K1]` 引用 + 引用有效性校验 |
+| 交互 | 歌单 + 播放器 | 歌单 / 知识问答 / Agent 运行轨迹三个视图 |
+| 异常 | 空输入、空曲库、非法记录 | 另含 LLM 超时/限流/坏 JSON、引用越界、越权请求、检索无结果 |
+| 测试 | 8 个前端用例 | 24 个 Python 单元/接口测试 + 8 组直接模型/RAG 对比 |
 
-### v1.0.0 → v1.1.0 的变化
+## 2. 快速开始
 
-**新增功能**
+要求：Python 3.10+。项目**没有第三方 Python 依赖**，只用标准库。
 
-- 歌单导出：一键把歌单复制成文本
-- 「换一批」：带随机扰动重新生成
-- 随机播放、循环模式（关 / 列表 / 单曲）
+```bash
+cd ai-playlist
+python app.py
+```
 
-**修复缺陷**
+打开 <http://127.0.0.1:8765>。首次使用建议先看 `/api/health`，确认 Provider 与知识库片段数。
 
-1. 睡前场景关键词缺失：「准备睡觉了」不命中任何规则，导致画像为空、能量值停留在 50、
-   推荐理由退化为「能量值吻合」。现已补全关键词并新增「低落情绪」独立规则。
-2. 同一歌手刷屏：「跑步健身」场景下 VOLT 连续出现 3 首。现改为每歌手上限 2 首。
+无网络或不想消耗云端额度时：
 
-**健壮性**
+```bash
+# Windows PowerShell
+$env:ECHOMIND_PROVIDER='mock'
+python app.py
+```
 
-- 空输入拦截：没有任何描述与标签时明确提示，不再静默生成无关歌单
-- 曲库校验：未加载 / 空数组 / 字段缺失 / 重复 id 均被拦截或跳过，页面不白屏
-- 日志：控制台输出并缓存在 `window.__echoMindLogs`
+`mock` 是离线规则 fallback，只用于演示和测试；界面会明确显示“离线规则模式 · 未调用云端”。
 
-## 运行
+### 云端配置
 
-零依赖、零构建：
+复制 `.env.example` 为 `.env`，或直接设置环境变量：
 
-- 直接双击 `index.html`；
-- 或起个静态服务：`python -m http.server 8080`，然后访问 http://localhost:8080
+```bash
+ECHOMIND_PROVIDER=cloud
+ECHOMIND_BASE_URL=https://text.pollinations.ai/openai
+ECHOMIND_MODEL=openai-fast
+# 如使用 DeepSeek / OpenAI 等兼容服务，改 BASE_URL/MODEL 并设置：
+# ECHOMIND_API_KEY=sk-...
+```
 
-## 目录
+默认配置使用 Pollinations 的 OpenAI 兼容接口（模型 `gpt-oss-20b`，匿名额度约 30 秒 1 次）。课堂演示可换成自己的 DeepSeek、OpenAI 或其他兼容服务；密钥只从环境变量读取，不写入仓库，也不会出现在日志里。
 
-    ai-playlist/
-    ├── index.html      页面结构
-    ├── css/style.css   样式（暗色玻璃拟态）
-    ├── js/data.js      模拟曲库（24 首虚构歌曲）
-    ├── js/ai.js        推荐引擎：语义解析 + 加权打分 + 多样性重排
-    ├── js/player.js    播放器内核：模拟播放 + canvas 频谱
-    └── js/app.js       页面逻辑、日志与异常处理
+## 3. 目录结构
 
-## 功能
+```
+ai-playlist/
+├── app.py                     HTTP 服务、静态文件、/api 路由
+├── echomind/
+│   ├── config.py              环境配置（不落盘密钥）
+│   ├── llm.py                 OpenAI 兼容调用、重试/限流、调用日志
+│   ├── prompts.py             Prompt v1/v2、RAG、直接回答、文案模板
+│   ├── planner.py             规划结果校验 + 规则 fallback
+│   ├── catalog.py             24 首虚构曲库、字段校验、候选打分
+│   ├── playlist.py            每歌手上限、匹配度单调、结构统计
+│   ├── knowledge.py           Markdown 切分、BM25 + 哈希向量、Top-k
+│   ├── rag.py                 检索 → 上下文 → 生成 → 引用校验
+│   ├── agent.py               规划 → 3 个工具 → 文案/校验
+│   └── textutil.py            标签归一化、中文 n-gram、JSON 提取
+├── knowledge/                 5 篇自编资料 + 自动生成的 index.json
+├── data/songs.json            24 首虚构歌曲（唯一数据源）
+├── index.html / css / js      前端（无框架）
+├── tests/test_core.py         24 个测试
+├── lab5/
+│   ├── run_experiments.py     真实云端实验脚本
+│   └── outputs/               每次运行的 JSON/CSV/Markdown 证据
+├── logs/                      app.log、llm_calls.jsonl（运行时生成）
+└── docs/                      架构与 Prompt 变更记录
+```
 
-- **自然语言输入**：直接在文本框里写「深夜写代码，想听安静的中文歌」，也可以点预设。
-- **结构化筛选**：情绪 / 场景 / 风格标签，能量值滑杆，歌单长度，语种。
-- **可解释推荐**：每首歌显示匹配度百分比 + 命中的特征（如「情绪命中 深夜/孤独 · 适配场景 深夜」）。
-- **AI 思考动画**：分段展示召回 / 重排的推理过程。
-- **播放器**：播放暂停、上下首、进度拖拽、音量、随机、循环（关 / 列表 / 单曲）。
-- **频谱可视化**：canvas 实时绘制，条高随歌曲能量与 BPM 变化，暂停时衰减。
-- **导出**：一键把歌单复制成文本。
-- **快捷键**：空格播放/暂停，← → 切歌。
+## 4. Agent 工作流
 
-## 推荐算法（js/ai.js）
+```text
+用户输入
+  │
+  ├─ plan（LLM，JSON 校验）── clarify / out_of_scope / generate
+  │
+  ├─ search_knowledge(query) ── Top-k 片段 + [K1] 编号
+  ├─ search_songs(profile)  ── 24 首候选 + 可解释分数
+  ├─ build_playlist(...)    ── 每歌手≤2、匹配度单调、结构统计
+  └─ compose + validate     ── 标题/摘要/单曲理由，引用编号白名单
+  │
+  └─ 返回歌单 + 引用 + 运行轨迹 + token/耗时
+```
 
-1. `parsePrompt(text, base)`：用规则表把文本里的关键词映射成画像
-   （情绪集合、场景集合、风格集合、语种、节奏倾向、能量目标）。
-2. `scoreSong(song, profile)`：加权打分
-   - 情绪命中 +15/项（最多计 2 项）
-   - 场景命中 +13/项（最多计 2 项）
-   - 风格命中 +11
-   - 能量贴合 0 ~ +24（越接近目标分越高）
-   - 语种 +7 / 不匹配 -6，节奏倾向 +5
-3. `recommend()`：加入歌手去重惩罚（每重复一次 -20，且每歌手最多 2 首）做多样性重排，
-   再把原始分线性映射成 58% ~ 99% 的展示匹配度。
+LLM 只负责“理解需求”和“组织解释”，**不直接选歌、不能增删歌曲**。歌曲选择由本地工具完成，因此即使模型输出跑偏，歌单仍然受曲库、数量、歌手上限和匹配度约束。
 
-### 换成真·大模型
+## 5. 主要接口
 
-把 `parsePrompt` 换成一次接口调用即可，其余代码不用动：
+| 方法 | 路径 | 输入 | 输出 |
+| --- | --- | --- | --- |
+| GET | `/api/health` | — | Provider、模型、知识库/曲库统计、最近错误 |
+| POST | `/api/generate` | `{query, filters}` | `playlist / clarify / refusal` + `agent_trace` + `metrics` |
+| POST | `/api/ask` | `{question, k}` | 回答、`citations`、Top-k 片段、`sufficient` |
+| GET | `/api/knowledge` | — | 知识库统计 + 5 个片段样例 |
+| GET | `/api/songs` | — | 曲库与校验统计 |
+| POST | `/api/knowledge/reload` | — | 重新切分并重建索引 |
 
-```js
-async function parsePrompt(text) {
-  const res = await fetch('/api/parse', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text })
-  });
-  // 让模型返回 { moods, scenes, genres, lang, energy, tempo }
-  return await res.json();
+`filters` 结构：
+
+```json
+{
+  "moods": ["深夜", "专注"],
+  "scenes": ["学习"],
+  "genres": [],
+  "lang": "华语",
+  "energy": 25,
+  "energy_set": true,
+  "count": 8,
+  "variation": 0.42
 }
 ```
 
-调用处改成 `const profile = await parsePrompt(...)` 就行。
+## 6. 知识库与检索
 
-## 接入真实音频
+- 资料：`knowledge/01`–`05`，全部为项目自编，来源/许可/更新日期写在 front matter 中。
+- 切分：按 `##` 标题 + 句子边界，最大 320 字，不重叠；共有 5 篇、28 个片段。
+- 检索：BM25（中文二元/三元组 + 英文词）与 768 维字符 n-gram 哈希向量做混合排序；`score = 0.45 × BM25 覆盖分 + 0.55 × cosine`，再叠加标题命中与元文档抑制。
+- 门控：Top-1 分数低于 0.12 或 query 覆盖率低于 0.18 时返回“资料不足”，不调用模型编造。
+- 引用：上下文按 `[K1]…[K4]` 编号；回答后校验引用编号必须来自本次 Top-k，否则降级为抽取式回答。
 
-`js/player.js` 里用 rAF 模拟进度。接真实音频只需三步：
+重建索引：
 
-1. 在 `Player` 构造函数里加 `this.audio = new Audio();`，
-   `load()` 里 `this.audio.src = track.url;`
-2. `play()` / `pause()` 里调用 `this.audio.play()` / `.pause()`；
-3. 删掉 `_step()` 里的 `this.position += dt`，改成监听
-   `audio.addEventListener('timeupdate', () => { this.position = audio.currentTime; ... })`。
-
-可视化也可以从「假频谱」升级为 Web Audio API 的 `AnalyserNode` 真实频谱。
-
-## 调试日志
-
-浏览器控制台（F12）中所有日志带 `[EchoMind]` 前缀，同时在页面内缓存：
-
-```js
-__echoMindLogs        // 查看本次会话的全部日志行
+```bash
+python scripts/build_knowledge.py --show 5
 ```
 
-日志覆盖：应用启动、曲库加载与校验结果、生成请求参数、推荐结果、空输入拦截、
-推荐引擎异常、导出操作。
+## 7. 运行实验与测试
 
-## 说明
+```bash
+# 24 个单元/接口测试
+python -m unittest discover -s tests -v
 
-- 曲库中所有歌曲、歌手、专辑均为**虚构**，仅用于演示，不涉及任何真实版权内容。
-- 纯前端 Demo，无后端、无网络请求、无第三方依赖。
-- 播放器不加载真实音频，用 `requestAnimationFrame` 模拟播放进度。
+# 真实云端实验：Prompt v1/v2、知识库、RAG 链路、8 组对比
+python lab5/run_experiments.py --mode all --provider cloud --interval 31
+
+# 只跑一组快速验证
+python lab5/run_experiments.py --mode compare --provider mock --limit 1
+```
+
+`lab5/outputs/` 会生成：
+
+- `prompt_tests.json`：3 组输入 × Prompt v1/v2 的完整返回；
+- `rag_chain.json`：问题、Top-k 片段、完整上下文、实际 messages、回答与引用；
+- `comparison.json` / `.csv` / `.md`：8 组直接模型 vs RAG 的答案、耗时、token、引用有效性；
+- `run_meta.json`：模型、参数、知识库/曲库统计。
+
+## 8. 已知边界
+
+- 曲库是 24 首**虚构**歌曲，不提供真实音频、歌词或下载；底部播放器是进度模拟，不是真实音频分析。
+- 知识库只有 5 篇策展资料，不能回答具体歌曲的创作背景、歌词或真实艺人事实；这类问题应明确说“资料不足”。
+- 引用校验目前做“编号必须来自本次 Top-k”的硬校验；片段是否真正支持每句结论，仍需人工抽查（报告 3.6 节记录）。
+- 没有用户账户与长期偏好存储；`localStorage`/数据库属于后续迭代。
+- 默认云端接口是公共免费额度，可能限流；课堂演示可换成自己的兼容服务。
+
+## 9. 版本
+
+- `v1.1.0`：旧版纯前端规则 Demo（播放器为主）。
+- `v2.0.0`：LLM + RAG + Agent 重构，完成实验 5。
+
+所有歌曲、歌手、专辑均为虚构，仅用于课程实验。

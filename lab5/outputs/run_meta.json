@@ -1,0 +1,24 @@
+{
+  "run_id": "20261025-215329",
+  "started_at": "2026-10-25T21:53:29",
+  "provider": "cloud",
+  "model": "openai-fast",
+  "base_url": "https://text.pollinations.ai/openai",
+  "temperature": 0.2,
+  "max_tokens": 900,
+  "timeout": 75.0,
+  "kb": {
+    "documents": 5,
+    "chunks": 28,
+    "avg_chars": 159.6,
+    "max_chars": 320,
+    "overlap": 0,
+    "embedding": "char-ngram-hash-768d"
+  },
+  "catalog": {
+    "total": 24,
+    "usable": 24,
+    "skipped": 0,
+    "deduped": 0
+  }
+}

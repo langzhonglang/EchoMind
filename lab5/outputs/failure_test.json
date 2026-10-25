@@ -1,0 +1,63 @@
+{
+  "base_url": "http://127.0.0.1:9/v1/chat/completions",
+  "timeout_seconds": 1.5,
+  "generate": {
+    "elapsed_ms": 9946,
+    "kind": "playlist",
+    "plan_fallback": true,
+    "track_count": 8,
+    "trace": [
+      {
+        "step": "plan",
+        "tool": "llm_plan",
+        "status": "fallback",
+        "ms": 9943,
+        "detail": "连接失败: <urlopen error timed out>"
+      },
+      {
+        "step": "search_knowledge",
+        "tool": "search_knowledge",
+        "status": "ok",
+        "ms": 4,
+        "detail": "kb-mood-energy#02(0.36)、kb-scenes#01(0.31)、kb-scenes#05(0.21)"
+      },
+      {
+        "step": "search_catalog",
+        "tool": "search_songs",
+        "status": "ok",
+        "ms": 0,
+        "detail": "返回 24 首候选，最高分 112.5"
+      },
+      {
+        "step": "build_playlist",
+        "tool": "build_playlist",
+        "status": "ok",
+        "ms": 0,
+        "detail": "8 首；歌手 7 位；风格 8 种；每歌手上限 2"
+      },
+      {
+        "step": "compose",
+        "tool": "template_compose",
+        "status": "ok",
+        "ms": 0,
+        "detail": "template-composer；8 条单曲说明；引用 K1"
+      },
+      {
+        "step": "validate",
+        "tool": "output_validator",
+        "status": "ok",
+        "ms": 0,
+        "detail": "匹配度单调=True；歌手上限=True；单曲说明 8/8；兜底说明 0"
+      }
+    ]
+  },
+  "ask": {
+    "elapsed_ms": 9932,
+    "sufficient": true,
+    "model": "extractive-fallback",
+    "answer": "根据知识库：以下是本项目曲库的策展参考，不是听觉实验结论，也不是对个体的诊断： - 深夜、孤独：能量 25–50，BPM 60–90。 [K2] 适合较低密度、留白较多的编曲，避免突然的高频冲击。 [K2] - 元气、浪漫：能量 60–80，BPM 100–125。 [K2]",
+    "citations": [
+      "K2"
+    ]
+  }
+}

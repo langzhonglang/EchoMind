@@ -1,0 +1,40 @@
+{
+  "run_id": "20261025-214745",
+  "started_at": "2026-10-25T21:47:45",
+  "provider": "cloud",
+  "model": "openai-fast",
+  "base_url": "https://text.pollinations.ai/openai",
+  "temperature": 0.2,
+  "max_tokens": 900,
+  "timeout": 75.0,
+  "kb": {
+    "documents": 5,
+    "chunks": 28,
+    "avg_chars": 159.6,
+    "max_chars": 320,
+    "overlap": 0,
+    "embedding": "char-ngram-hash-768d"
+  },
+  "catalog": {
+    "total": 24,
+    "usable": 24,
+    "skipped": 0,
+    "deduped": 0
+  }
+}
+
+== 2.1/2.2 Prompt 版本对比 ==
+  L1 / prompt v1 …
+  等待 31s 以适配免费额度…
+  L1 / prompt v2 …
+  等待 31s 以适配免费额度…
+  L2 / prompt v1 …
+  等待 31s 以适配免费额度…
+  L2 / prompt v2 …
+  等待 31s 以适配免费额度…
+  L3 / prompt v1 …
+  等待 31s 以适配免费额度…
+  L3 / prompt v2 …
+  等待 31s 以适配免费额度…
+
+完成，输出目录：E:\LZL\文档\deepseek-harness\default-workspace\ai-playlist\lab5\outputs

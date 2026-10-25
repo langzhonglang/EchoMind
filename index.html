@@ -3,49 +3,53 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>EchoMind · AI 个性化歌单生成器</title>
+<title>EchoMind 2.0 · AI 歌单生成器</title>
+<link rel="icon" href="data:," />
 <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <div class="bg-orbs"><span></span><span></span><span></span></div>
 
-<!-- ============ 顶栏 ============ -->
 <header class="topbar">
   <div class="brand">
     <div class="logo">◉</div>
     <div>
-      <h1>EchoMind</h1>
-      <p>AI 个性化歌单生成器 · Demo</p>
+      <h1>EchoMind <span class="ver">2.0</span></h1>
+      <p>LLM + RAG + Agent · AI 个性化歌单生成器</p>
     </div>
   </div>
-  <div class="status">
-    <span class="dot"></span><span id="statusText">引擎就绪</span>
+  <div class="top-right">
+    <span class="model-badge" id="modelBadge">连接中…</span>
+    <div class="status">
+      <span class="dot"></span><span id="statusText">引擎就绪</span>
+    </div>
   </div>
 </header>
 
 <main class="layout">
-  <!-- ============ 左：AI 控制台 ============ -->
+  <!-- ================= 左：Agent 控制台 ================= -->
   <section class="panel console">
-    <h2 class="panel-title">① 告诉 AI 你现在的状态</h2>
+    <h2 class="panel-title">① 告诉 Agent 你现在的状态</h2>
 
     <textarea id="prompt" spellcheck="false"
       placeholder="例如：深夜一个人写代码，想听点安静专注的中文歌…">深夜一个人写代码，想要安静专注一点的中文歌</textarea>
 
     <div class="preset-row" id="presets"></div>
 
-    <h3 class="sub">情绪</h3>
+    <h3 class="sub">情绪 <span>可多选</span></h3>
     <div class="chips" id="moodChips"></div>
 
-    <h3 class="sub">场景</h3>
+    <h3 class="sub">场景 <span>可多选</span></h3>
     <div class="chips" id="sceneChips"></div>
 
-    <h3 class="sub">风格</h3>
+    <h3 class="sub">风格 <span>可多选</span></h3>
     <div class="chips" id="genreChips"></div>
 
     <div class="sliders">
       <label>
         <span>能量值 <b id="energyVal">50</b></span>
         <input type="range" id="energy" min="0" max="100" value="50" />
+        <em>未拖动时由 Agent 从描述推断</em>
       </label>
       <label>
         <span>歌单长度 <b id="countVal">8</b> 首</span>
@@ -60,36 +64,87 @@
         <option value="英语">英语</option>
         <option value="纯音乐">纯音乐</option>
       </select>
-      <button class="btn primary" id="generate">✨ 生成我的歌单</button>
+      <button class="btn primary" id="generate">✨ 让 Agent 生成歌单</button>
     </div>
 
-    <p class="hint">Demo 内所有歌曲均为虚构数据，用于演示推荐流程。</p>
+    <div class="agent-note">
+      <b>Agent 工具链</b>
+      <span>知识检索 → 曲库召回 → 多样性重排 → 文案/引用校验</span>
+    </div>
+    <p class="hint">曲库为 24 首虚构歌曲，只用于课程演示；不提供真实音频、歌词或下载。</p>
   </section>
 
-  <!-- ============ 右：结果 ============ -->
+  <!-- ================= 右：结果 ================= -->
   <section class="panel result">
-    <div class="result-head">
-      <h2 class="panel-title">② AI 生成结果</h2>
-      <div class="result-actions">
-        <button class="btn ghost" id="shuffleBtn">换一批</button>
-        <button class="btn ghost" id="exportBtn">导出</button>
-      </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="playlist" role="tab">歌单</button>
+      <button class="tab" data-tab="ask" role="tab">知识问答 <span class="mini">RAG</span></button>
+      <button class="tab" data-tab="trace" role="tab">运行轨迹 <span id="traceCount" class="mini">0</span></button>
     </div>
 
-    <div class="insight" id="insight">还没有歌单，先在左边描述一下你的心情吧。</div>
-    <ul class="playlist" id="playlist"></ul>
+    <!-- 歌单视图 -->
+    <div class="tab-panel" id="panel-playlist">
+      <div class="result-head">
+        <div>
+          <h2 class="panel-title" id="playlistTitle">② Agent 生成结果</h2>
+          <p class="meta-line" id="metaLine">等待生成</p>
+        </div>
+        <div class="result-actions">
+          <button class="btn ghost" id="shuffleBtn">换一批</button>
+          <button class="btn ghost" id="exportBtn">导出</button>
+        </div>
+      </div>
+
+      <div class="insight" id="insight">还没有歌单，先在左边描述一下你的心情吧。</div>
+      <div class="source-row" id="sourceRow" hidden></div>
+      <ul class="playlist" id="playlist"></ul>
+    </div>
+
+    <!-- 知识问答视图 -->
+    <div class="tab-panel" id="panel-ask" hidden>
+      <div class="result-head">
+        <div>
+          <h2 class="panel-title">基于策展知识库的问答</h2>
+          <p class="meta-line">回答只依据检索片段；资料不足时会明确拒答。</p>
+        </div>
+      </div>
+      <div class="ask-box">
+        <input id="question" type="text" maxlength="300" placeholder="例如：深夜写代码为什么适合 60–90 BPM 的歌？" />
+        <button class="btn primary" id="askBtn">提问</button>
+      </div>
+      <div class="ask-examples" id="askExamples"></div>
+      <div class="answer-card" id="answerCard" hidden>
+        <div class="answer-status" id="answerStatus"></div>
+        <div class="answer-body" id="answerBody"></div>
+        <div class="citations" id="citationList"></div>
+      </div>
+      <div class="ask-empty" id="askEmpty">知识库共 5 篇自编资料，覆盖情绪/能量、场景、歌单结构、追问边界与引用规则。</div>
+    </div>
+
+    <!-- 轨迹视图 -->
+    <div class="tab-panel" id="panel-trace" hidden>
+      <div class="result-head">
+        <div>
+          <h2 class="panel-title">Agent 运行轨迹</h2>
+          <p class="meta-line" id="traceMeta">生成一次歌单或问答后显示工具调用。</p>
+        </div>
+      </div>
+      <ol class="trace-list" id="traceList"></ol>
+      <div class="metrics" id="metrics"></div>
+    </div>
 
     <div class="thinking" id="thinking" hidden>
       <div class="think-inner">
         <div class="spinner"></div>
-        <p id="thinkText">正在解析语义…</p>
+        <p id="thinkText">Agent 正在规划…</p>
         <div class="think-bar"><i id="thinkBar"></i></div>
+        <small>真实云端调用通常需要 5–20 秒</small>
       </div>
     </div>
   </section>
 </main>
 
-<!-- ============ 底部播放器 ============ -->
+<!-- ================= 底部播放器（辅助） ================= -->
 <footer class="player" id="player">
   <div class="now">
     <div class="cover" id="cover"><span>♪</span></div>
@@ -115,6 +170,7 @@
   </div>
 
   <div class="right">
+    <span class="demo-tag">模拟试听</span>
     <canvas id="viz" width="220" height="56"></canvas>
     <div class="volume">
       <span>🔊</span>
@@ -123,8 +179,6 @@
   </div>
 </footer>
 
-<script src="js/data.js"></script>
-<script src="js/ai.js"></script>
 <script src="js/player.js"></script>
 <script src="js/app.js"></script>
 </body>

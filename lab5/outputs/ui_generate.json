@@ -1,0 +1,394 @@
+{
+  "ok": true,
+  "kind": "playlist",
+  "title": "深夜 · 专注 · 学习歌单",
+  "summary": "根据“深夜 · 专注 · 学习”和能量目标 50，从 24 首虚构曲库中筛出 8 首，平均匹配度 86.4%。排序同时限制同一歌手最多 2 首，避免音色重复。[K1]",
+  "plan": {
+    "intent": "generate",
+    "query": "深夜 写代码 安静 专注 中文",
+    "moods": [
+      "深夜",
+      "专注",
+      "平静"
+    ],
+    "scenes": [
+      "学习",
+      "深夜"
+    ],
+    "genres": [],
+    "lang": "华语",
+    "energy": 50,
+    "tempo": "slow",
+    "count": 8,
+    "confidence": 0.9,
+    "clarification": "",
+    "reason": "用户明确表示深夜写代码，想要安静专注的中文歌曲，符合低能量、慢节奏的需求",
+    "source": "llm",
+    "keywords": [
+      "深夜",
+      "写代",
+      "代码",
+      "写代码",
+      "安静",
+      "专注"
+    ]
+  },
+  "playlist": {
+    "tracks": [
+      {
+        "id": "s01",
+        "title": "午夜霓虹",
+        "artist": "林昭",
+        "album": "夜行记",
+        "duration": 214,
+        "genre": "Synthwave",
+        "moods": [
+          "深夜",
+          "孤独",
+          "怀旧"
+        ],
+        "scenes": [
+          "深夜",
+          "独处",
+          "通勤"
+        ],
+        "energy": 45,
+        "tempo": 92,
+        "era": "2010s",
+        "lang": "华语",
+        "c1": "#6c5ce7",
+        "c2": "#00d2ff",
+        "match": 91,
+        "reasons": [
+          "情绪命中 深夜",
+          "场景适配 深夜",
+          "能量 45 接近目标 50"
+        ],
+        "note": "情绪命中 深夜；场景适配 深夜；能量 45，92 BPM。"
+      },
+      {
+        "id": "s07",
+        "title": "Static Bloom",
+        "artist": "Ivy Loops",
+        "album": "Study Room",
+        "duration": 188,
+        "genre": "Lo-fi",
+        "moods": [
+          "专注",
+          "平静"
+        ],
+        "scenes": [
+          "学习",
+          "加班"
+        ],
+        "energy": 25,
+        "tempo": 70,
+        "era": "2020s",
+        "lang": "纯音乐",
+        "c1": "#8b5cf6",
+        "c2": "#22d3ee",
+        "match": 90,
+        "reasons": [
+          "情绪命中 专注/平静",
+          "场景适配 学习",
+          "节奏舒缓 70 BPM"
+        ],
+        "note": "情绪命中 专注/平静；场景适配 学习；能量 25，70 BPM。"
+      },
+      {
+        "id": "s14",
+        "title": "失眠博物馆",
+        "artist": "陈屿",
+        "album": "凌晨四点",
+        "duration": 241,
+        "genre": "Bedroom Pop",
+        "moods": [
+          "深夜",
+          "孤独",
+          "忧郁"
+        ],
+        "scenes": [
+          "深夜",
+          "独处",
+          "睡前"
+        ],
+        "energy": 28,
+        "tempo": 68,
+        "era": "2020s",
+        "lang": "华语",
+        "c1": "#6366f1",
+        "c2": "#312e81",
+        "match": 89,
+        "reasons": [
+          "情绪命中 深夜",
+          "场景适配 深夜",
+          "语种 华语"
+        ],
+        "note": "情绪命中 深夜；场景适配 深夜；能量 28，68 BPM。"
+      },
+      {
+        "id": "s15",
+        "title": "Solar Drift",
+        "artist": "Orbital Kid",
+        "album": "Weightless",
+        "duration": 302,
+        "genre": "Ambient",
+        "moods": [
+          "平静",
+          "专注"
+        ],
+        "scenes": [
+          "学习",
+          "睡前"
+        ],
+        "energy": 15,
+        "tempo": 60,
+        "era": "2020s",
+        "lang": "纯音乐",
+        "c1": "#0ea5e9",
+        "c2": "#14b8a6",
+        "match": 89,
+        "reasons": [
+          "情绪命中 平静/专注",
+          "场景适配 学习",
+          "节奏舒缓 60 BPM"
+        ],
+        "note": "情绪命中 平静/专注；场景适配 学习；能量 15，60 BPM。"
+      },
+      {
+        "id": "s18",
+        "title": "老街咖啡",
+        "artist": "白雾电台",
+        "album": "慢速旅行",
+        "duration": 218,
+        "genre": "Bossa Nova",
+        "moods": [
+          "平静",
+          "治愈"
+        ],
+        "scenes": [
+          "咖啡馆",
+          "学习"
+        ],
+        "energy": 32,
+        "tempo": 82,
+        "era": "2010s",
+        "lang": "华语",
+        "c1": "#84cc16",
+        "c2": "#facc15",
+        "match": 88,
+        "reasons": [
+          "情绪命中 平静",
+          "场景适配 学习",
+          "语种 华语"
+        ],
+        "note": "情绪命中 平静；场景适配 学习；能量 32，82 BPM。"
+      },
+      {
+        "id": "s16",
+        "title": "台北不下雪",
+        "artist": "苏念",
+        "album": "潮汐来信",
+        "duration": 225,
+        "genre": "R&B",
+        "moods": [
+          "浪漫",
+          "忧郁"
+        ],
+        "scenes": [
+          "深夜",
+          "雨天"
+        ],
+        "energy": 42,
+        "tempo": 88,
+        "era": "2010s",
+        "lang": "华语",
+        "c1": "#a855f7",
+        "c2": "#ec4899",
+        "match": 84,
+        "reasons": [
+          "场景适配 深夜",
+          "能量 42 接近目标 50",
+          "语种 华语"
+        ],
+        "note": "场景适配 深夜；能量 42 接近目标 50；能量 42，88 BPM。"
+      },
+      {
+        "id": "s08",
+        "title": "长夜航线",
+        "artist": "星野列车",
+        "album": "远星",
+        "duration": 268,
+        "genre": "Post Rock",
+        "moods": [
+          "孤独",
+          "平静"
+        ],
+        "scenes": [
+          "深夜",
+          "独处"
+        ],
+        "energy": 55,
+        "tempo": 96,
+        "era": "2010s",
+        "lang": "纯音乐",
+        "c1": "#0ea5e9",
+        "c2": "#1e293b",
+        "match": 83,
+        "reasons": [
+          "情绪命中 平静",
+          "场景适配 深夜",
+          "能量 55 接近目标 50"
+        ],
+        "note": "情绪命中 平静；场景适配 深夜；能量 55，96 BPM。"
+      },
+      {
+        "id": "s11",
+        "title": "Velvet Hours",
+        "artist": "Mellow Jane",
+        "album": "Late Lounge",
+        "duration": 254,
+        "genre": "Jazz",
+        "moods": [
+          "浪漫",
+          "平静"
+        ],
+        "scenes": [
+          "咖啡馆",
+          "睡前"
+        ],
+        "energy": 35,
+        "tempo": 76,
+        "era": "1990s",
+        "lang": "英语",
+        "c1": "#d97706",
+        "c2": "#78350f",
+        "match": 77,
+        "reasons": [
+          "情绪命中 平静",
+          "节奏舒缓 76 BPM"
+        ],
+        "note": "情绪命中 平静；节奏舒缓 76 BPM；能量 35，76 BPM。"
+      }
+    ],
+    "stats": {
+      "count": 8,
+      "avg_match": 86.4,
+      "avg_energy": 34.6,
+      "energy_min": 15,
+      "energy_max": 55,
+      "artists": 8,
+      "genres": 8,
+      "max_per_artist": 1,
+      "energy_arc": "起伏"
+    },
+    "constraints": {
+      "max_per_artist": 2,
+      "max_per_genre": 3,
+      "artist_ok": true,
+      "match_monotonic": true
+    }
+  },
+  "citations": [
+    {
+      "id": "K1",
+      "chunk_id": "kb-mood-energy#02",
+      "title": "情绪、能量与节奏的映射",
+      "section": "情绪到能量与 BPM 的参考区间",
+      "source": "EchoMind 策展规范（项目自编）",
+      "path": "01-情绪能量与节奏.md",
+      "score": 0.4084,
+      "snippet": "以下是本项目曲库的策展参考，不是听觉实验结论，也不是对个体的诊断： - 深夜、孤独：能量 25–50，BPM 60–90。 适合较低密度、留白较多的编曲，避免突然的高频冲击。 - 专注、学习：能量 2…"
+    }
+  ],
+  "retrieved_citations": [
+    {
+      "id": "K1",
+      "chunk_id": "kb-mood-energy#02",
+      "title": "情绪、能量与节奏的映射",
+      "section": "情绪到能量与 BPM 的参考区间",
+      "source": "EchoMind 策展规范（项目自编）",
+      "path": "01-情绪能量与节奏.md",
+      "score": 0.4084,
+      "snippet": "以下是本项目曲库的策展参考，不是听觉实验结论，也不是对个体的诊断： - 深夜、孤独：能量 25–50，BPM 60–90。 适合较低密度、留白较多的编曲，避免突然的高频冲击。 - 专注、学习：能量 2…"
+    },
+    {
+      "id": "K2",
+      "chunk_id": "kb-scenes#01",
+      "title": "典型场景的歌单设计规则",
+      "section": "深夜写代码",
+      "source": "EchoMind 策展规范（项目自编）",
+      "path": "02-场景歌单设计.md",
+      "score": 0.3987,
+      "snippet": "目标是“不打断思路”，而不是“让人马上犯困”。建议能量 20–45、BPM 65–95，优先纯音乐或人声存在感低的作品；歌单长度 6–10 首，总时长控制在 30–50 分钟。开头不要放全库最高能的歌…"
+    },
+    {
+      "id": "K3",
+      "chunk_id": "kb-scenes#05",
+      "title": "典型场景的歌单设计规则",
+      "section": "咖啡馆、阅读与学习",
+      "source": "EchoMind 策展规范（项目自编）",
+      "path": "02-场景歌单设计.md",
+      "score": 0.2393,
+      "snippet": "建议能量 25–50、BPM 70–100，优先器乐、Bossa Nova、Jazz、Lo-fi。人声比例高的歌容易与阅读争夺注意力，因此可把“纯音乐”作为加分项而不是硬过滤。歌单应避免频繁切换风格，…"
+    }
+  ],
+  "knowledge_query": "深夜 专注 平静 学习 写代 代码 能量 BPM",
+  "agent_trace": [
+    {
+      "step": "plan",
+      "tool": "llm_plan",
+      "status": "ok",
+      "ms": 20346,
+      "detail": "intent=generate；moods=['深夜', '专注', '平静']；scenes=['学习', '深夜']；energy=50"
+    },
+    {
+      "step": "search_knowledge",
+      "tool": "search_knowledge",
+      "status": "ok",
+      "ms": 8,
+      "detail": "kb-mood-energy#02(0.41)、kb-scenes#01(0.40)、kb-scenes#05(0.24)"
+    },
+    {
+      "step": "search_catalog",
+      "tool": "search_songs",
+      "status": "ok",
+      "ms": 0,
+      "detail": "返回 24 首候选，最高分 99.9"
+    },
+    {
+      "step": "build_playlist",
+      "tool": "build_playlist",
+      "status": "ok",
+      "ms": 0,
+      "detail": "8 首；歌手 8 位；风格 8 种；每歌手上限 2"
+    },
+    {
+      "step": "compose",
+      "tool": "template_compose",
+      "status": "ok",
+      "ms": 0,
+      "detail": "template-composer；8 条单曲说明；引用 K1"
+    },
+    {
+      "step": "validate",
+      "tool": "output_validator",
+      "status": "ok",
+      "ms": 0,
+      "detail": "匹配度单调=True；歌手上限=True；单曲说明 8/8；兜底说明 0"
+    }
+  ],
+  "metrics": {
+    "total_ms": 20354,
+    "provider": "cloud",
+    "model": "gpt-oss-20b",
+    "plan_fallback": false,
+    "plan_prompt_version": "v2",
+    "usage": {
+      "prompt_tokens": 1029,
+      "completion_tokens": 591,
+      "total_tokens": 1620
+    },
+    "llm_calls": 1
+  }
+}

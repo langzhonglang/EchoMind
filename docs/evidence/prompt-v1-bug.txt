@@ -1,0 +1,12 @@
+Prompt v1 首次运行错误（修复前）
+
+Traceback (most recent call last):
+  ...
+  File "echomind/prompts.py", line ..., in plan_messages
+    body = template.format(...)
+KeyError: '\n  "intent"'
+
+原因：PLAN_PROMPT_V1 的 JSON 示例没有转义花括号，str.format() 把
+{"intent": ...} 中的 "intent" 当成字段名。
+修复：示例花括号改为 {{ 和 }}；修复后 v1 发出请求并返回合法 JSON。
+回归测试：tests/test_core.py::PromptTest::test_v1_template_can_render

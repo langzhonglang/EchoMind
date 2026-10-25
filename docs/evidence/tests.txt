@@ -1,0 +1,35 @@
+test_ask_with_citation (test_core.AgentTest.test_ask_with_citation) ... ok
+test_clarify_path (test_core.AgentTest.test_clarify_path) ... ok
+test_generate_returns_playlist_and_trace (test_core.AgentTest.test_generate_returns_playlist_and_trace) ... ok
+test_llm_failure_uses_rule_plan (test_core.AgentTest.test_llm_failure_uses_rule_plan) ... ok
+test_out_of_scope_path (test_core.AgentTest.test_out_of_scope_path) ... ok
+2026-10-25 22:01:04 INFO EchoMind 启动 provider=mock model=openai-fast catalog={'total': 24, 'usable': 24, 'skipped': 0, 'deduped': 0} chunks={'documents': 5, 'chunks': 28, 'avg_chars': 159.6, 'max_chars': 320, 'overlap': 0, 'embedding': 'char-ngram-hash-768d'}
+test_ask_api (test_core.ApiTest.test_ask_api) ... 2026-10-25 22:01:04 INFO HTTP POST /api/ask
+2026-10-25 22:01:04 INFO API /api/ask status=200 ms=3 query=健身歌单的 BPM 和能量区间是多少？
+ok
+test_generate_api (test_core.ApiTest.test_generate_api) ... 2026-10-25 22:01:04 INFO HTTP POST /api/generate
+2026-10-25 22:01:04 INFO API /api/generate status=200 ms=2 query=深夜一个人在写代码，想要安静专注一点的中文歌
+ok
+test_health (test_core.ApiTest.test_health) ... 2026-10-25 22:01:04 INFO HTTP GET /api/health
+ok
+test_library_loads_and_validates (test_core.CatalogTest.test_library_loads_and_validates) ... ok
+test_malformed_records_are_skipped_and_deduped (test_core.CatalogTest.test_malformed_records_are_skipped_and_deduped) ... ok
+test_chunking_metadata (test_core.KnowledgeTest.test_chunking_metadata) ... ok
+test_no_result_below_threshold (test_core.KnowledgeTest.test_no_result_below_threshold) ... ok
+test_retrieval_scene_is_relevant (test_core.KnowledgeTest.test_retrieval_scene_is_relevant) ... ok
+test_conflict_clarifies (test_core.PlannerTest.test_conflict_clarifies) ... ok
+test_normal_profile (test_core.PlannerTest.test_normal_profile) ... ok
+test_normalize_rejects_unknown_tags (test_core.PlannerTest.test_normalize_rejects_unknown_tags) ... ok
+test_out_of_scope_is_blocked (test_core.PlannerTest.test_out_of_scope_is_blocked) ... ok
+test_vague_request_clarifies (test_core.PlannerTest.test_vague_request_clarifies) ... ok
+test_artist_cap_and_monotonic_match (test_core.PlaylistTest.test_artist_cap_and_monotonic_match) ... ok
+test_v1_template_can_render (test_core.PromptTest.test_v1_template_can_render) ... ok
+test_v2_contains_clarify_examples (test_core.PromptTest.test_v2_contains_clarify_examples) ... ok
+test_invalid_citation_falls_back (test_core.RAGTest.test_invalid_citation_falls_back) ... ok
+test_llm_failure_falls_back_to_extractive (test_core.RAGTest.test_llm_failure_falls_back_to_extractive) ... ok
+test_no_hits_returns_insufficient_without_llm (test_core.RAGTest.test_no_hits_returns_insufficient_without_llm) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.599s
+
+OK

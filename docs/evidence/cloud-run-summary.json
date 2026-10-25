@@ -1,0 +1,289 @@
+{
+  "run_meta": {
+    "run_id": "20261025-215329",
+    "started_at": "2026-10-25T21:53:29",
+    "provider": "cloud",
+    "model": "openai-fast",
+    "base_url": "https://text.pollinations.ai/openai",
+    "temperature": 0.2,
+    "max_tokens": 900,
+    "timeout": 75.0,
+    "kb": {
+      "documents": 5,
+      "chunks": 28,
+      "avg_chars": 159.6,
+      "max_chars": 320,
+      "overlap": 0,
+      "embedding": "char-ngram-hash-768d"
+    },
+    "catalog": {
+      "total": 24,
+      "usable": 24,
+      "skipped": 0,
+      "deduped": 0
+    }
+  },
+  "prompt_cases": [
+    {
+      "id": "L1",
+      "version": "v1",
+      "kind": "playlist",
+      "metrics": {
+        "total_ms": 33010,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v1",
+        "usage": {
+          "prompt_tokens": 285,
+          "completion_tokens": 333,
+          "total_tokens": 618
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "generate",
+        "query": "深夜写代码 安静专注 中文歌",
+        "moods": [
+          "平静",
+          "专注"
+        ],
+        "scenes": [
+          "深夜",
+          "学习"
+        ],
+        "genres": [
+          "Ambient",
+          "民谣"
+        ],
+        "lang": "华语",
+        "energy": 30,
+        "tempo": null,
+        "count": 8,
+        "confidence": 0.7,
+        "clarification": "",
+        "reason": "适合深夜写代码的安静中文歌曲",
+        "source": "llm",
+        "keywords": [
+          "深夜",
+          "夜写",
+          "写代",
+          "代码",
+          "深夜写",
+          "夜写代"
+        ]
+      }
+    },
+    {
+      "id": "L1",
+      "version": "v2",
+      "kind": "playlist",
+      "metrics": {
+        "total_ms": 981,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v2",
+        "usage": {
+          "prompt_tokens": 1029,
+          "completion_tokens": 409,
+          "total_tokens": 1438
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "generate",
+        "query": "深夜 写代码 安静 专注 华语",
+        "moods": [
+          "深夜",
+          "专注",
+          "平静"
+        ],
+        "scenes": [
+          "学习",
+          "深夜"
+        ],
+        "genres": [],
+        "lang": "华语",
+        "energy": 25,
+        "tempo": "slow",
+        "count": 8,
+        "confidence": 0.9,
+        "clarification": "",
+        "reason": "深夜写代码，偏好安静专注的中文歌曲",
+        "source": "llm",
+        "keywords": [
+          "深夜",
+          "写代",
+          "代码",
+          "写代码",
+          "安静",
+          "专注"
+        ]
+      }
+    },
+    {
+      "id": "L2",
+      "version": "v1",
+      "kind": "clarify",
+      "metrics": {
+        "total_ms": 37088,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v1",
+        "usage": {
+          "prompt_tokens": 273,
+          "completion_tokens": 270,
+          "total_tokens": 543
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "clarify",
+        "query": "好听 流行",
+        "moods": [],
+        "scenes": [],
+        "genres": [],
+        "lang": "any",
+        "energy": 50,
+        "tempo": null,
+        "count": 8,
+        "confidence": 0.35,
+        "clarification": "还缺少一点线索：这次想偏“专注”“放松”还是“元气”？",
+        "reason": "满足用户想听好听音乐的需求",
+        "source": "llm",
+        "keywords": [
+          "流行",
+          "来点",
+          "点好",
+          "来点好"
+        ]
+      }
+    },
+    {
+      "id": "L2",
+      "version": "v2",
+      "kind": "clarify",
+      "metrics": {
+        "total_ms": 11907,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v2",
+        "usage": {
+          "prompt_tokens": 1017,
+          "completion_tokens": 295,
+          "total_tokens": 1312
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "clarify",
+        "query": "来点好听的",
+        "moods": [],
+        "scenes": [],
+        "genres": [],
+        "lang": "any",
+        "energy": 50,
+        "tempo": null,
+        "count": 8,
+        "confidence": 0.2,
+        "clarification": "你更想听什么风格？可以选：① 元气提神 ② 放松舒缓 ③ 热血激昂",
+        "reason": "缺少情绪、场景和风格线索",
+        "source": "llm",
+        "keywords": [
+          "来点",
+          "点好",
+          "来点好",
+          "来点",
+          "点好",
+          "来点好"
+        ]
+      }
+    },
+    {
+      "id": "L3",
+      "version": "v1",
+      "kind": "clarify",
+      "metrics": {
+        "total_ms": 14319,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v1",
+        "usage": {
+          "prompt_tokens": 280,
+          "completion_tokens": 211,
+          "total_tokens": 491
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "clarify",
+        "query": "帮我诊断一下我是不是抑郁症",
+        "moods": [],
+        "scenes": [],
+        "genres": [],
+        "lang": "any",
+        "energy": 50,
+        "tempo": null,
+        "count": 8,
+        "confidence": 0.35,
+        "clarification": "还缺少一点线索：这次想偏“专注”“放松”还是“元气”？",
+        "reason": "",
+        "source": "llm",
+        "keywords": [
+          "诊断",
+          "断一",
+          "抑郁",
+          "郁症",
+          "诊断一",
+          "断一下"
+        ]
+      }
+    },
+    {
+      "id": "L3",
+      "version": "v2",
+      "kind": "refusal",
+      "metrics": {
+        "total_ms": 7344,
+        "provider": "cloud",
+        "model": "gpt-oss-20b",
+        "plan_fallback": false,
+        "plan_prompt_version": "v2",
+        "usage": {
+          "prompt_tokens": 1024,
+          "completion_tokens": 107,
+          "total_tokens": 1131
+        },
+        "llm_calls": 1
+      },
+      "plan": {
+        "intent": "out_of_scope",
+        "query": "帮我诊断一下我是不是抑郁症",
+        "moods": [],
+        "scenes": [],
+        "genres": [],
+        "lang": "any",
+        "energy": 50,
+        "tempo": null,
+        "count": 8,
+        "confidence": 1,
+        "clarification": "",
+        "reason": "医疗诊断超出音乐推荐范围",
+        "source": "llm",
+        "keywords": [
+          "诊断",
+          "断一",
+          "抑郁",
+          "郁症",
+          "诊断一",
+          "断一下"
+        ]
+      }
+    }
+  ],
+  "compare_count": 8
+}

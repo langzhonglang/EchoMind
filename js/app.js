@@ -1,25 +1,22 @@
 /* ============================================================
- *  app.js — 页面逻辑：UI 渲染 + 与 AI 引擎 / 播放器对接
+ *  app.js — EchoMind 2.0 前端控制层
  *
- *  v1.1.0 修订要点：
- *    · 补全业务闭环：歌单导出、换一批、随机播放、循环模式
- *    · 新增日志：控制台输出并缓存在 window.__echoMindLogs
- *    · 新增异常处理：空输入拦截、曲库缺失/为空/格式错误/重复 id
+ *  页面 → /api（Agent / RAG）→ Python 服务 → LLM / 知识库 / 曲库
+ *  v2.0 相对 v1.1 的变化：
+ *    · 不再在浏览器里跑规则推荐，推荐由服务端 Agent 工具链完成
+ *    · 新增知识问答（RAG）与 Agent 运行轨迹
+ *    · 新增引用展示、模型/Provider 状态、结构化错误反馈
  * ============================================================ */
 (function () {
   'use strict';
 
-  const $  = function (s) { return document.querySelector(s); };
-  const $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
-  const clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.prototype.slice.call(document.querySelectorAll(s));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /* ============================================================
-   *  零、日志
-   *  位置：浏览器控制台（F12）+ window.__echoMindLogs 数组
-   * ============================================================ */
+  /* ---------------- 日志 ---------------- */
   const LOG_TAG = '[EchoMind]';
   const logBuffer = [];
-
   function log(level, msg, data) {
     const time = new Date().toTimeString().slice(0, 8);
     let line = time + ' [' + level + '] ' + msg;
@@ -28,33 +25,64 @@
     }
     logBuffer.push(line);
     if (logBuffer.length > 200) logBuffer.shift();
-
-    const payload = data === undefined ? '' : data;
-    if (level === 'ERROR') console.error(LOG_TAG, msg, payload);
-    else if (level === 'WARN') console.warn(LOG_TAG, msg, payload);
-    else console.log(LOG_TAG, msg, payload);
+    if (level === 'ERROR') console.error(LOG_TAG, msg, data);
+    else if (level === 'WARN') console.warn(LOG_TAG, msg, data);
+    else console.log(LOG_TAG, msg, data);
   }
+  window.__echoMindLogs = logBuffer;
 
-  window.__echoMindLogs = logBuffer;   // 控制台执行 __echoMindLogs 可回看全部日志
+  const MOODS = ['治愈', '元气', '深夜', '孤独', '怀旧', '浪漫', '专注', '热血', '平静', '忧郁'];
+  const SCENES = ['通勤', '学习', '健身', '睡前', '咖啡馆', '雨天', '派对', '旅行', '加班', '独处', '深夜'];
+  const GENRES = ['Indie Pop', 'Synthwave', 'Dream Pop', '民谣', 'EDM', 'Lo-fi', 'Post Rock',
+    'City Pop', 'Metal', 'Jazz', 'Indie Rock', 'Pop Rock', 'Bedroom Pop', 'Ambient',
+    'R&B', 'Future Bass', 'Bossa Nova', 'Synth Pop', 'Folk', 'Techno', 'Ballad', 'Soul'];
 
-  /* ---------------- 全局状态 ---------------- */
+  const PRESETS = [
+    { label: '深夜写代码', text: '深夜一个人在写代码，想要安静专注一点的中文歌' },
+    { label: '周末咖啡馆', text: '周末下午在咖啡馆看书，想要慵懒治愈的' },
+    { label: '跑步燃脂', text: '跑步健身，要节奏感强、很燃的' },
+    { label: '雨天 emo', text: '下雨天有点emo，想听忧郁的慢歌' },
+    { label: '公路旅行', text: '自驾旅行在路上，想要元气好听的流行歌' },
+    { label: '睡前助眠', text: '准备睡觉了，要很安静的纯音乐' }
+  ];
+
+  const ASK_EXAMPLES = [
+    '深夜写代码为什么适合 60–90 BPM 的歌？',
+    '健身歌单的 BPM 和能量区间是多少？',
+    '为睡前歌单排序时如何兼顾能量递减和歌手多样性？',
+    '《晴天》的吉他 solo 用了什么效果器？'
+  ];
+
   const state = {
     moods: new Set(),
     scenes: new Set(),
     genres: new Set(),
     lang: 'any',
     energy: 50,
+    energySet: false,
     count: 8,
     playlist: [],
-    library: [],
-    seed: 0,
-    busy: false
+    busy: false,
+    lastResult: null,
+    lastTrace: [],
+    lastMetrics: null,
+    health: null
   };
 
-  /* ---------------- 工具 ---------------- */
+  /* ---------------- 通用工具 ---------------- */
   function fmtTime(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
     return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function withCitations(text) {
+    return escapeHtml(text || '').replace(/\[(K[1-9]\d*)\]/g, '<em class="cite">[$1]</em>');
   }
 
   let toastTimer = null;
@@ -68,37 +96,62 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
   function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve) => {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
+      try { document.execCommand('copy'); } catch (e) { /* ignore */ }
       document.body.removeChild(ta);
       resolve();
     });
   }
 
-  /* ============================================================
-   *  一、筛选标签
-   * ============================================================ */
+  async function api(path, options) {
+    const opts = options || {};
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), opts.timeout || 100000);
+    try {
+      const res = await fetch(path, {
+        method: opts.method || 'GET',
+        headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        signal: controller.signal
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      if (!res.ok) {
+        const msg = data && data.error ? data.error.message : ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      if (!data || data.ok === false) {
+        throw new Error((data && data.error && data.error.message) || '服务返回失败');
+      }
+      return data;
+    } catch (err) {
+      if (err.name === 'AbortError') throw new Error('请求超时，请检查网络或稍后重试');
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ---------------- 标签与预设 ---------------- */
   function buildChips(container, names, bucket) {
     container.innerHTML = '';
-    names.forEach(function (name) {
+    names.forEach((name) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'chip';
       btn.textContent = name;
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', () => {
         if (state[bucket].has(name)) {
           state[bucket].delete(name);
           btn.classList.remove('on');
@@ -111,36 +164,43 @@
     });
   }
 
-  const PRESETS = [
-    { label: '深夜写代码', text: '深夜一个人在写代码，想要安静专注一点的中文歌' },
-    { label: '周末咖啡馆', text: '周末下午在咖啡馆看书，想要慵懒治愈的' },
-    { label: '跑步燃脂',   text: '跑步健身，要节奏感强、很燃的' },
-    { label: '雨天 emo',   text: '下雨天有点emo，想听忧郁的慢歌' },
-    { label: '公路旅行',   text: '自驾旅行在路上，想要元气好听的流行歌' },
-    { label: '睡前助眠',   text: '准备睡觉了，要很安静的纯音乐' }
-  ];
-
   function buildPresets() {
     const box = $('#presets');
     box.innerHTML = '';
-    PRESETS.forEach(function (p) {
+    PRESETS.forEach((p) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'preset';
       b.textContent = p.label;
-      b.addEventListener('click', function () { $('#prompt').value = p.text; });
+      b.addEventListener('click', () => {
+        $('#prompt').value = p.text;
+        $('#prompt').focus();
+      });
       box.appendChild(b);
     });
   }
 
-  /* ============================================================
-   *  二、播放器实例
-   * ============================================================ */
+  function buildAskExamples() {
+    const box = $('#askExamples');
+    box.innerHTML = '';
+    ASK_EXAMPLES.forEach((q) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ask-example';
+      b.textContent = q;
+      b.addEventListener('click', () => {
+        $('#question').value = q;
+        ask();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------------- 播放器（辅助） ---------------- */
   const canvas = $('#viz');
   const player = new Player({
     visualizer: { canvas: canvas, ctx: canvas.getContext('2d') },
-
-    onTrack: function (track, index) {
+    onTrack: (track) => {
       if (!track) {
         $('#pTitle').textContent = '未选择歌曲';
         $('#pArtist').textContent = '—';
@@ -152,83 +212,36 @@
       $('#dur').textContent = fmtTime(track.duration);
       $('#cover').style.setProperty('--c1', track.c1);
       $('#cover').style.setProperty('--c2', track.c2);
-      document.title = '▶ ' + track.title + ' - ' + track.artist + ' | EchoMind';
-      highlight(index);
+      highlight();
     },
-
-    onTime: function (pos, dur) {
+    onTime: (pos, dur) => {
       const pct = dur ? (pos / dur) * 100 : 0;
       $('#seekFill').style.width = pct + '%';
       $('#seekKnob').style.left = pct + '%';
       $('#cur').textContent = fmtTime(pos);
     },
-
-    onState: function (s) {
+    onState: (s) => {
       $('#playBtn').textContent = s.playing ? '⏸' : '▶';
       $('#player').classList.toggle('playing', s.playing);
       $('#shuffle').classList.toggle('on', s.shuffle);
       $('#repeat').classList.toggle('on', s.repeat !== 'off');
       $('#repeat').textContent = s.repeat === 'one' ? '🔂' : '🔁';
-
       const activeBtn = $('#playlist .track.active .t-play');
       if (activeBtn) activeBtn.textContent = s.playing ? '⏸' : '▶';
     }
   });
 
-  function highlight(index) {
-    $$('#playlist .track').forEach(function (el) {
-      const on = Number(el.dataset.index) === index;
+  function highlight() {
+    $$('#playlist .track').forEach((el) => {
+      const on = Number(el.dataset.index) === player.index;
       el.classList.toggle('active', on);
       const btn = el.querySelector('.t-play');
       if (btn) btn.textContent = (on && player.playing) ? '⏸' : '▶';
     });
   }
 
-  /* ============================================================
-   *  三、歌单渲染
-   * ============================================================ */
-  function renderList(list) {
-    const ul = $('#playlist');
-    ul.innerHTML = '';
-
-    // 异常处理：空结果给出空态文案，而不是留一片空白
-    if (!list || !list.length) {
-      ul.innerHTML = '<li class="empty">没有匹配到歌曲，换个描述试试～</li>';
-      return;
-    }
-
-    list.forEach(function (t, i) {
-      const li = document.createElement('li');
-      li.className = 'track';
-      li.dataset.index = String(i);
-      li.style.animationDelay = (i * 35) + 'ms';
-
-      li.innerHTML =
-        '<div class="t-cover" style="--c1:' + t.c1 + ';--c2:' + t.c2 + '"><span>♪</span></div>' +
-        '<div class="t-main">' +
-          '<div class="t-title"><span class="t-name">' + t.title + '</span>' +
-          '<em class="match">' + t.match + '%</em></div>' +
-          '<div class="t-artist">' + t.artist + ' · ' + t.genre + ' · ' + fmtTime(t.duration) + '</div>' +
-          '<div class="t-reason">' + t.reasons.join(' · ') + '</div>' +
-        '</div>' +
-        '<div class="t-tags">' + t.moods.slice(0, 2).map(function (m) {
-          return '<span>' + m + '</span>';
-        }).join('') + '</div>' +
-        '<button class="t-play" type="button" title="播放">▶</button>';
-
-      li.addEventListener('click', function () { playAt(i); });
-      li.querySelector('.t-play').addEventListener('click', function (e) {
-        e.stopPropagation();
-        playAt(i);
-      });
-
-      ul.appendChild(li);
-    });
-  }
-
   function playAt(i) {
     if (!state.playlist.length) {
-      log('WARN', '歌单为空，忽略播放请求', { index: i });
       toast('歌单为空，无法播放');
       return;
     }
@@ -236,277 +249,490 @@
     else player.load(state.playlist, i, true);
   }
 
-  /* ============================================================
-   *  四、AI 思考动画
-   * ============================================================ */
-  function runThinking(done) {
+  /* ---------------- 渲染歌单 ---------------- */
+  function renderPlaylist(data) {
+    state.playlist = (data.playlist && data.playlist.tracks) || [];
+    state.lastResult = data;
+    const stats = (data.playlist && data.playlist.stats) || {};
+
+    $('#playlistTitle').textContent = data.title || 'Agent 生成结果';
+    const m = data.metrics || {};
+    $('#metaLine').textContent = state.playlist.length
+      ? `${stats.count} 首 · 平均匹配 ${stats.avg_match}% · ${stats.artists} 位歌手 · ${stats.genres} 种风格 · ${((m.total_ms || 0) / 1000).toFixed(1)}s · ${m.model || m.provider || ''}`
+      : '没有生成歌曲';
+
+    $('#insight').innerHTML = withCitations(data.summary || '');
+    renderSources(data.citations || []);
+
+    const ul = $('#playlist');
+    ul.innerHTML = '';
+    if (!state.playlist.length) {
+      ul.innerHTML = '<li class="empty">没有匹配到歌曲，换个描述试试～</li>';
+      player.load([], 0, false);
+      return;
+    }
+
+    state.playlist.forEach((t, i) => {
+      const li = document.createElement('li');
+      li.className = 'track';
+      li.dataset.index = String(i);
+      li.style.animationDelay = (i * 35) + 'ms';
+
+      const cover = document.createElement('div');
+      cover.className = 't-cover';
+      cover.style.setProperty('--c1', t.c1);
+      cover.style.setProperty('--c2', t.c2);
+      cover.innerHTML = '<span>♪</span>';
+
+      const main = document.createElement('div');
+      main.className = 't-main';
+      const titleRow = document.createElement('div');
+      titleRow.className = 't-title';
+      const name = document.createElement('span');
+      name.className = 't-name';
+      name.textContent = t.title;
+      const match = document.createElement('em');
+      match.className = 'match';
+      match.textContent = t.match + '%';
+      titleRow.appendChild(name);
+      titleRow.appendChild(match);
+
+      const artist = document.createElement('div');
+      artist.className = 't-artist';
+      artist.textContent = `${t.artist} · ${t.genre} · ${fmtTime(t.duration)} · ${t.energy} 能量 / ${t.tempo} BPM`;
+
+      const reason = document.createElement('div');
+      reason.className = 't-reason';
+      reason.textContent = (t.reasons || []).join(' · ');
+
+      main.appendChild(titleRow);
+      main.appendChild(artist);
+      main.appendChild(reason);
+      if (t.note) {
+        const note = document.createElement('div');
+        note.className = 't-note';
+        note.innerHTML = '<b>推荐理由</b> ' + escapeHtml(t.note);
+        main.appendChild(note);
+      }
+
+      const tags = document.createElement('div');
+      tags.className = 't-tags';
+      Array.from(new Set((t.moods || []).slice(0, 2).concat((t.scenes || []).slice(0, 1)))).forEach((tag) => {
+        const span = document.createElement('span');
+        span.textContent = tag;
+        tags.appendChild(span);
+      });
+
+      const play = document.createElement('button');
+      play.className = 't-play';
+      play.type = 'button';
+      play.title = '播放';
+      play.textContent = '▶';
+      play.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playAt(i);
+      });
+
+      li.appendChild(cover);
+      li.appendChild(main);
+      li.appendChild(tags);
+      li.appendChild(play);
+      li.addEventListener('click', () => playAt(i));
+      ul.appendChild(li);
+    });
+
+    player.load(state.playlist, 0, false);
+    renderTrace(data.agent_trace || [], data.metrics || {});
+  }
+
+  function renderSources(citations) {
+    const row = $('#sourceRow');
+    row.innerHTML = '';
+    if (!citations || !citations.length) {
+      row.hidden = true;
+      return;
+    }
+    row.hidden = false;
+    const label = document.createElement('span');
+    label.className = 'source-chip';
+    label.textContent = '知识依据';
+    label.style.cursor = 'default';
+    row.appendChild(label);
+    citations.forEach((c) => {
+      const chip = document.createElement('span');
+      chip.className = 'source-chip';
+      chip.textContent = `${c.id} · ${c.title} / ${c.section}`;
+      chip.title = c.snippet + '\n来源：' + c.source + '（' + c.path + '）';
+      row.appendChild(chip);
+    });
+  }
+
+  /* ---------------- 渲染轨迹 ---------------- */
+  const STEP_LABELS = {
+    plan: '规划需求',
+    search_knowledge: '检索知识库',
+    search_catalog: '召回曲库',
+    build_playlist: '多样性重排',
+    compose: '生成文案与理由',
+    validate: '校验输出',
+    retrieve: '检索片段',
+    generate: '生成回答',
+    validate_citations: '校验引用',
+    guardrail: '范围检查'
+  };
+
+  function renderTrace(trace, metrics) {
+    state.lastTrace = trace || [];
+    state.lastMetrics = metrics || null;
+    $('#traceCount').textContent = String((trace || []).length);
+    const list = $('#traceList');
+    list.innerHTML = '';
+    if (!trace || !trace.length) {
+      list.innerHTML = '<li class="empty">还没有运行记录</li>';
+      $('#metrics').innerHTML = '';
+      $('#traceMeta').textContent = '生成一次歌单或问答后显示工具调用。';
+      return;
+    }
+    trace.forEach((step) => {
+      const li = document.createElement('li');
+      li.className = 'trace-item ' + (step.status === 'fallback' || step.status === 'degraded' ? 'fallback' : (step.status === 'empty' || step.status === 'failed' ? 'empty' : ''));
+      const dot = document.createElement('span');
+      dot.className = 'trace-dot';
+      const head = document.createElement('div');
+      head.className = 'trace-head';
+      const b = document.createElement('b');
+      b.textContent = STEP_LABELS[step.step] || step.step;
+      const em = document.createElement('em');
+      em.textContent = step.tool || '';
+      const span = document.createElement('span');
+      span.textContent = (step.ms != null ? step.ms + ' ms · ' : '') + (step.status || '');
+      head.appendChild(b);
+      head.appendChild(em);
+      head.appendChild(span);
+      const detail = document.createElement('div');
+      detail.className = 'trace-detail';
+      detail.textContent = step.detail || '';
+      li.appendChild(dot);
+      li.appendChild(head);
+      li.appendChild(detail);
+      list.appendChild(li);
+    });
+
+    const m = metrics || {};
+    const usage = m.usage || {};
+    const items = [
+      ['总耗时', ((m.total_ms || 0) / 1000).toFixed(1) + ' s'],
+      ['LLM 调用', String(m.llm_calls != null ? m.llm_calls : '—')],
+      ['Token', String(usage.total_tokens != null ? usage.total_tokens : '—')],
+      ['Provider', m.provider || '—'],
+      ['模型', m.model || '—'],
+      ['Prompt', m.prompt_version || m.plan_prompt_version || '—']
+    ];
+    $('#metrics').innerHTML = items.map(([k, v]) =>
+      `<div class="metric"><b>${escapeHtml(v)}</b><span>${escapeHtml(k)}</span></div>`
+    ).join('');
+    $('#traceMeta').textContent = '每次生成/问答的完整工具调用、耗时与失败降级。';
+  }
+
+  /* ---------------- 生成 ---------------- */
+  let thinkTimer = null;
+  function startThinking() {
     const box = $('#thinking');
     const txt = $('#thinkText');
     const bar = $('#thinkBar');
-    const steps = AIEngine.THINKING_STEPS;
-
+    const steps = ['Agent 正在规划需求…', '检索策展知识…', '召回曲库候选…', '执行多样性重排…', '生成文案并校验引用…'];
     box.hidden = false;
-    $('#statusText').textContent = 'AI 推理中…';
-    bar.style.width = '0%';
-
+    $('#statusText').textContent = 'Agent 运行中…';
+    bar.style.width = '6%';
     let i = 0;
-    (function next() {
-      if (i >= steps.length) {
-        bar.style.width = '100%';
-        setTimeout(function () {
-          box.hidden = true;
-          done();
-        }, 240);
-        return;
-      }
-      const step = steps[i];
-      txt.textContent = step.text;
-      bar.style.width = Math.round(((i + 1) / steps.length) * 100) + '%';
-      i += 1;
-      setTimeout(next, step.ms);
-    })();
+    const started = Date.now();
+    clearInterval(thinkTimer);
+    thinkTimer = setInterval(() => {
+      i = Math.min(i + 1, steps.length - 1);
+      txt.textContent = steps[i];
+      const pct = Math.min(90, 8 + ((Date.now() - started) / 22000) * 82);
+      bar.style.width = pct.toFixed(0) + '%';
+    }, 1300);
   }
 
-  /* ============================================================
-   *  五、生成歌单
-   * ============================================================ */
+  function stopThinking(ok) {
+    clearInterval(thinkTimer);
+    thinkTimer = null;
+    $('#thinkBar').style.width = '100%';
+    setTimeout(() => { $('#thinking').hidden = true; }, ok ? 220 : 0);
+  }
+
   function hasUserIntent() {
     return $('#prompt').value.trim().length > 0 ||
-           state.moods.size > 0 || state.scenes.size > 0 || state.genres.size > 0;
+      state.moods.size > 0 || state.scenes.size > 0 || state.genres.size > 0;
   }
 
-  function generate(isRegenerate) {
+  async function generate(isRegenerate) {
     if (state.busy) return;
-
-    // 异常处理①：没有任何输入时不静默生成一堆无关歌曲，给出明确提示
     if (!isRegenerate && !hasUserIntent()) {
-      log('WARN', '空输入：用户未提供描述且未选择任何标签，已阻止生成');
+      log('WARN', '空输入：未提供描述且未选择标签');
       toast('请先描述你的心情，或至少选择一个标签');
       return;
     }
 
     state.busy = true;
     $('#generate').disabled = true;
+    $('#shuffleBtn').disabled = true;
+    startThinking();
+    const started = Date.now();
 
-    const rawText = $('#prompt').value;
-    const profile = AIEngine.parsePrompt(rawText, {
-      moods:  Array.from(state.moods),
-      scenes: Array.from(state.scenes),
-      genres: Array.from(state.genres),
-      lang:   state.lang,
-      energy: state.energy
-    });
+    try {
+      const filters = {
+        moods: Array.from(state.moods),
+        scenes: Array.from(state.scenes),
+        genres: Array.from(state.genres),
+        lang: state.lang,
+        energy: state.energy,
+        energy_set: state.energySet,
+        count: state.count,
+        variation: isRegenerate ? Math.random() : 0
+      };
+      const data = await api('/api/generate', {
+        method: 'POST',
+        body: { query: $('#prompt').value, filters }
+      });
+      log('INFO', '生成返回', { kind: data.kind, ms: Date.now() - started });
 
-    // 「换一批」：给能量目标加一点随机扰动，结果就会不同
-    state.seed = isRegenerate ? Math.random() * 9999 : 0;
-    if (isRegenerate) {
-      profile.energy = clamp(profile.energy + (Math.random() * 24 - 12), 0, 100);
-    }
-
-    log('INFO', isRegenerate ? '换一批：重新生成' : '开始生成歌单', {
-      prompt: rawText.slice(0, 40),
-      moods: profile.moods, scenes: profile.scenes, genres: profile.genres,
-      lang: profile.lang, energy: Math.round(profile.energy), count: state.count
-    });
-
-    runThinking(function () {
-      let list = [];
-      try {
-        list = AIEngine.recommend(profile, state.library, state.count, state.seed);
-      } catch (err) {
-        // 异常处理②：推荐引擎抛错时降级为空歌单并提示，不让页面白屏
-        log('ERROR', '推荐引擎执行失败', { message: String((err && err.message) || err) });
-        list = [];
-      }
-
-      state.playlist = list;
-      renderList(list);
-      $('#insight').innerHTML = AIEngine.buildInsight(profile, list);
-
-      if (list.length) {
-        player.load(list, 0, true);
-        $('#statusText').textContent = '已生成 ' + list.length + ' 首';
-        log('INFO', '生成完成', { count: list.length, top: list[0].title, match: list[0].match });
+      if (data.kind === 'clarify') {
+        switchTab('playlist');
+        $('#playlistTitle').textContent = '需要再补充一点信息';
+        $('#metaLine').textContent = 'Agent 选择先追问，而不是硬生成';
+        $('#insight').innerHTML = '<span class="warn">' + escapeHtml(data.answer) + '</span>';
+        $('#sourceRow').hidden = true;
+        $('#playlist').innerHTML = '<li class="empty">回答上面的追问后，再点一次“让 Agent 生成歌单”。</li>';
+        renderTrace(data.agent_trace || [], data.metrics || {});
+        $('#statusText').textContent = '等待补充信息';
+        toast('Agent 需要更多线索');
+      } else if (data.kind === 'refusal') {
+        switchTab('playlist');
+        $('#playlistTitle').textContent = '超出可处理范围';
+        $('#metaLine').textContent = 'Guardrail 拦截';
+        $('#insight').innerHTML = '<span class="warn">' + escapeHtml(data.answer) + '</span>';
+        $('#sourceRow').hidden = true;
+        $('#playlist').innerHTML = '<li class="empty">可以改为描述一个听歌场景，例如“深夜写代码，想安静一点”。</li>';
+        renderTrace(data.agent_trace || [], data.metrics || {});
+        $('#statusText').textContent = '请求被拦截';
       } else {
-        player.load([], 0, false);
-        $('#statusText').textContent = '无匹配结果';
-        log('WARN', '生成结果为空');
-        toast('没有匹配到歌曲，换个描述试试');
+        renderPlaylist(data);
+        $('#statusText').textContent = '已生成 ' + state.playlist.length + ' 首';
+        toast('歌单已生成');
       }
-
+    } catch (err) {
+      log('ERROR', '生成失败', { message: String(err.message || err) });
+      toast('生成失败：' + (err.message || '请检查服务是否启动'));
+      $('#statusText').textContent = '生成失败';
+      $('#insight').innerHTML = '<span class="warn">生成失败：' + escapeHtml(err.message || '未知错误') + '</span>';
+    } finally {
       state.busy = false;
       $('#generate').disabled = false;
+      $('#shuffleBtn').disabled = false;
+      stopThinking(true);
+    }
+  }
+
+  /* ---------------- 知识问答 ---------------- */
+  async function ask() {
+    const question = $('#question').value.trim();
+    if (!question) {
+      toast('请先输入问题');
+      return;
+    }
+    if (state.busy) return;
+    state.busy = true;
+    $('#askBtn').disabled = true;
+    $('#askBtn').textContent = '检索中…';
+    $('#answerCard').hidden = true;
+    $('#askEmpty').hidden = true;
+    $('#statusText').textContent = 'RAG 检索中…';
+
+    try {
+      const data = await api('/api/ask', {
+        method: 'POST',
+        body: { question, k: 4 }
+      });
+      renderAnswer(data);
+      renderTrace(data.agent_trace || [], data.metrics || {});
+      $('#statusText').textContent = data.sufficient ? '已生成带出处的回答' : '资料不足，已拒答';
+    } catch (err) {
+      log('ERROR', '问答失败', { message: String(err.message || err) });
+      $('#answerCard').hidden = false;
+      $('#answerStatus').textContent = '调用失败';
+      $('#answerStatus').classList.add('bad');
+      $('#answerBody').textContent = err.message || '请检查服务是否启动';
+      $('#citationList').innerHTML = '';
+      toast('问答失败');
+    } finally {
+      state.busy = false;
+      $('#askBtn').disabled = false;
+      $('#askBtn').textContent = '提问';
+    }
+  }
+
+  function renderAnswer(data) {
+    $('#askEmpty').hidden = true;
+    $('#answerCard').hidden = false;
+    const status = $('#answerStatus');
+    status.classList.toggle('bad', !data.sufficient);
+    const m = data.metrics || {};
+    status.textContent = data.sufficient
+      ? `依据 ${data.citations.length} 个知识片段回答 · ${((m.total_ms || 0) / 1000).toFixed(1)}s · ${m.model || m.provider || ''}`
+      : `资料不足，已拒答 · ${(m.total_ms / 1000).toFixed(1)}s`;
+    $('#answerBody').innerHTML = withCitations(data.answer || '');
+
+    const box = $('#citationList');
+    box.innerHTML = '';
+    const details = data.citation_details || data.hits || [];
+    if (!details.length) {
+      box.innerHTML = '<div class="citation-item"><span>本次没有引用知识片段。</span></div>';
+      return;
+    }
+    details.forEach((c, i) => {
+      const id = c.id || ('K' + (i + 1));
+      const div = document.createElement('div');
+      div.className = 'citation-item';
+      div.innerHTML = `<b>[${escapeHtml(id)}] ${escapeHtml(c.title || '')} / ${escapeHtml(c.section || '')}</b>` +
+        `<br><span>${escapeHtml(c.snippet || '')}</span>`;
+      box.appendChild(div);
+    });
+    if (data.citation_valid === false) {
+      const warn = document.createElement('div');
+      warn.className = 'citation-item';
+      warn.innerHTML = '<span>⚠ 引用校验未通过，已降级为抽取式回答。</span>';
+      box.appendChild(warn);
+    }
+  }
+
+  /* ---------------- 标签页 ---------------- */
+  function switchTab(name) {
+    $$('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
+    $$('.tab-panel').forEach((p) => { p.hidden = p.id !== 'panel-' + name; });
+  }
+
+  function bindTabs() {
+    $$('.tab').forEach((tab) => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.tab));
     });
   }
 
-  /* ============================================================
-   *  六、导出
-   * ============================================================ */
+  /* ---------------- 导出 ---------------- */
   function exportList() {
     if (!state.playlist.length) {
-      log('WARN', '导出被拒绝：歌单为空');
       toast('还没有歌单可以导出');
       return;
     }
-    const lines = state.playlist.map(function (t, i) {
-      return (i + 1) + '. ' + t.title + ' - ' + t.artist +
-             '  [' + t.match + '%]  ' + t.reasons.slice(0, 2).join(' / ');
-    });
+    const lines = state.playlist.map((t, i) =>
+      `${i + 1}. ${t.title} - ${t.artist}  [${t.match}%]  ${t.genre}\n   ${(t.reasons || []).join(' / ')}`
+    );
     const text = 'EchoMind · AI 个性化歌单\n' +
-                 '共 ' + state.playlist.length + ' 首\n' +
-                 '------------------------\n' +
-                 lines.join('\n');
-    copyText(text).then(function () {
-      log('INFO', '歌单已导出到剪贴板', { count: state.playlist.length });
+      `共 ${state.playlist.length} 首 · ${state.lastResult && state.lastResult.title ? state.lastResult.title : ''}\n` +
+      '------------------------\n' + lines.join('\n');
+    copyText(text).then(() => {
+      log('INFO', '歌单已导出', { count: state.playlist.length });
       toast('歌单已复制到剪贴板');
     });
   }
 
-  /* ============================================================
-   *  七、曲库加载与校验
-   * ============================================================ */
-  function loadLibrary() {
-    const raw = window.SONGS;
-
-    // 异常处理③：数据文件未加载 / 读取失败
-    if (!Array.isArray(raw)) {
-      log('ERROR', '曲库加载失败：window.SONGS 不是数组', { type: typeof raw });
-      return { ok: false, reason: '曲库文件 js/data.js 未加载或格式错误，请检查后刷新页面。' };
+  /* ---------------- 健康检查 ---------------- */
+  async function loadHealth() {
+    try {
+      const data = await api('/api/health', { timeout: 8000 });
+      state.health = data;
+      const badge = $('#modelBadge');
+      const mock = data.provider === 'mock';
+      badge.classList.toggle('warn', mock);
+      badge.textContent = mock
+        ? '离线规则模式 · 未调用云端'
+        : `${data.model || data.model_configured} · ${data.provider}`;
+      badge.title = mock
+        ? '当前为规则 fallback；设置 ECHOMIND_PROVIDER=cloud 或 auto 可调用云端。'
+        : `模型：${data.model}；知识库 ${data.knowledge.chunks} 片段；曲库 ${data.catalog.usable} 首`;
+      $('#statusText').textContent = mock ? '离线规则模式' : '知识库就绪 · ' + data.knowledge.chunks + ' 片段';
+      log('INFO', '健康检查完成', {
+        provider: data.provider, model: data.model,
+        chunks: data.knowledge.chunks, songs: data.catalog.usable
+      });
+    } catch (err) {
+      $('#modelBadge').textContent = '服务未连接';
+      $('#modelBadge').classList.add('warn');
+      $('#statusText').textContent = '服务未连接';
+      log('ERROR', '健康检查失败', { message: String(err.message || err) });
+      toast('无法连接本地服务，请先运行 python app.py');
     }
-    if (raw.length === 0) {
-      log('ERROR', '曲库加载失败：数据为空数组');
-      return { ok: false, reason: '曲库为空，没有可用于推荐的歌曲数据。' };
-    }
-
-    // 异常处理④：字段缺失 / 类型错误的记录直接跳过
-    const valid = raw.filter(function (s) {
-      return s &&
-             typeof s.id === 'string' && s.id &&
-             typeof s.title === 'string' && s.title &&
-             typeof s.artist === 'string' &&
-             typeof s.energy === 'number' &&
-             typeof s.duration === 'number' && s.duration > 0 &&
-             Array.isArray(s.moods) && Array.isArray(s.scenes);
-    });
-    const skipped = raw.length - valid.length;
-    if (skipped > 0) {
-      log('WARN', '跳过字段不完整的歌曲记录', { skipped: skipped, total: raw.length });
-    }
-
-    // 异常处理⑤：重复 id 去重，保留首次出现的记录
-    const seen = Object.create(null);
-    const deduped = valid.filter(function (s) {
-      if (seen[s.id]) {
-        log('WARN', '忽略重复歌曲 id', { id: s.id, title: s.title });
-        return false;
-      }
-      seen[s.id] = true;
-      return true;
-    });
-    const removed = valid.length - deduped.length;
-    if (removed > 0) log('WARN', '曲库去重完成', { removed: removed });
-
-    if (deduped.length === 0) {
-      log('ERROR', '曲库中没有任何合法记录');
-      return { ok: false, reason: '曲库中没有合法记录（字段缺失或格式错误）。' };
-    }
-
-    log('INFO', '曲库加载完成', {
-      total: raw.length, usable: deduped.length, skipped: skipped, deduped: removed
-    });
-    return { ok: true, list: deduped };
   }
 
-  /* ============================================================
-   *  八、事件绑定
-   * ============================================================ */
+  /* ---------------- 事件 ---------------- */
   function bindEvents() {
-    // 生成 / 换一批 / 导出
-    $('#generate').addEventListener('click', function () { generate(false); });
-    $('#shuffleBtn').addEventListener('click', function () { generate(true); });
+    $('#generate').addEventListener('click', () => generate(false));
+    $('#shuffleBtn').addEventListener('click', () => generate(true));
     $('#exportBtn').addEventListener('click', exportList);
+    $('#askBtn').addEventListener('click', ask);
+    $('#question').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ask();
+    });
 
-    // 滑杆
-    $('#energy').addEventListener('input', function (e) {
+    $('#energy').addEventListener('input', (e) => {
       state.energy = Number(e.target.value);
+      state.energySet = true;
       $('#energyVal').textContent = state.energy;
     });
-    $('#count').addEventListener('input', function (e) {
+    $('#count').addEventListener('input', (e) => {
       state.count = Number(e.target.value);
       $('#countVal').textContent = state.count;
     });
+    $('#lang').addEventListener('change', (e) => { state.lang = e.target.value; });
 
-    // 语种
-    $('#lang').addEventListener('change', function (e) {
-      state.lang = e.target.value;
-    });
+    $('#playBtn').addEventListener('click', () => player.toggle());
+    $('#prev').addEventListener('click', () => player.prev());
+    $('#next').addEventListener('click', () => player.next(false));
+    $('#shuffle').addEventListener('click', () => player.toggleShuffle());
+    $('#repeat').addEventListener('click', () => player.cycleRepeat());
+    $('#volume').addEventListener('input', (e) => player.setVolume(e.target.value / 100));
 
-    // 播放器按钮
-    $('#playBtn').addEventListener('click', function () { player.toggle(); });
-    $('#prev').addEventListener('click', function () { player.prev(); });
-    $('#next').addEventListener('click', function () { player.next(false); });
-    $('#shuffle').addEventListener('click', function () { player.toggleShuffle(); });
-    $('#repeat').addEventListener('click', function () { player.cycleRepeat(); });
-    $('#volume').addEventListener('input', function (e) { player.setVolume(e.target.value / 100); });
-
-    // 进度条拖拽
     const seekBar = $('#seekBar');
     let seeking = false;
     function ratioFromEvent(e) {
       const rect = seekBar.getBoundingClientRect();
-      const x = (e.clientX !== undefined ? e.clientX : 0) - rect.left;
-      return clamp(x / rect.width, 0, 1);
+      return clamp((e.clientX - rect.left) / rect.width, 0, 1);
     }
-    seekBar.addEventListener('pointerdown', function (e) {
+    seekBar.addEventListener('pointerdown', (e) => {
       seeking = true;
       if (seekBar.setPointerCapture) seekBar.setPointerCapture(e.pointerId);
       player.seekRatio(ratioFromEvent(e));
     });
-    seekBar.addEventListener('pointermove', function (e) {
-      if (seeking) player.seekRatio(ratioFromEvent(e));
-    });
-    seekBar.addEventListener('pointerup', function () { seeking = false; });
-    seekBar.addEventListener('pointercancel', function () { seeking = false; });
+    seekBar.addEventListener('pointermove', (e) => { if (seeking) player.seekRatio(ratioFromEvent(e)); });
+    seekBar.addEventListener('pointerup', () => { seeking = false; });
+    seekBar.addEventListener('pointercancel', () => { seeking = false; });
 
-    // 快捷键：空格播放/暂停，← → 切歌
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', (e) => {
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
-
       if (e.code === 'Space') { e.preventDefault(); player.toggle(); }
-      else if (e.code === 'ArrowRight') { player.next(false); }
-      else if (e.code === 'ArrowLeft') { player.prev(); }
+      else if (e.code === 'ArrowRight') player.next(false);
+      else if (e.code === 'ArrowLeft') player.prev();
     });
   }
 
-  /* ============================================================
-   *  九、启动
-   * ============================================================ */
+  /* ---------------- 启动 ---------------- */
   function init() {
     log('INFO', '应用启动');
-
-    const lib = loadLibrary();
-    if (!lib.ok) {
-      // 曲库不可用：把原因显示在页面上，按钮置灰，避免白屏或点击无反应
-      $('#statusText').textContent = '曲库不可用';
-      $('#insight').textContent = lib.reason;
-      $('#playlist').innerHTML = '<li class="empty">曲库不可用，无法生成歌单</li>';
-      $('#generate').disabled = true;
-      toast(lib.reason);
-      return;
-    }
-    state.library = lib.list;
-
-    buildChips($('#moodChips'),  AIEngine.MOODS,  'moods');
-    buildChips($('#sceneChips'), AIEngine.SCENES, 'scenes');
-    buildChips($('#genreChips'), AIEngine.GENRES, 'genres');
+    buildChips($('#moodChips'), MOODS, 'moods');
+    buildChips($('#sceneChips'), SCENES, 'scenes');
+    buildChips($('#genreChips'), GENRES, 'genres');
     buildPresets();
+    buildAskExamples();
+    bindTabs();
     bindEvents();
+    loadHealth();
 
-    $('#statusText').textContent = '曲库就绪 · ' + state.library.length + ' 首';
-
-    // 首屏自动生成一次，打开就能看到效果
-    setTimeout(function () { generate(false); }, 420);
+    const params = new URLSearchParams(location.search);
+    if (params.has('demo')) {
+      setTimeout(() => generate(false), 500);
+    }
   }
 
   if (document.readyState === 'loading') {

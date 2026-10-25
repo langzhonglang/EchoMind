@@ -1,0 +1,23 @@
+# 本地配置与密钥
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 运行时日志（报告中的证据样例另存到 docs/evidence）
+logs/*
+!logs/.gitkeep
+
+# 临时截图 / 浏览器 / 请求文件
+_pw/
+_edge_profile/
+_shot*
+_lab5_*.png
+_req.json
+_resp.json
+
+# 系统文件
+.DS_Store
+Thumbs.db
