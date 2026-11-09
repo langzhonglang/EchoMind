@@ -69,6 +69,14 @@ class Settings:
     log_dir: Path = ROOT / "logs"
     knowledge_dir: Path = ROOT / "knowledge"
     catalog_path: Path = ROOT / "data" / "songs.json"
+    saved_playlists_path: Path = ROOT / "data" / "saved_playlists.json"
+    agent_run_dir: Path = ROOT / "lab6" / "outputs" / "runs"
+    agent_max_steps: int = 6
+    agent_max_tool_calls: int = 6
+    agent_total_timeout: float = 240.0
+    agent_llm_timeout: float = 75.0
+    agent_tool_timeout: float = 5.0
+    agent_confirm_timeout: float = 20.0
     request_body_limit: int = 64 * 1024
 
     @property
@@ -119,4 +127,12 @@ def load_settings(root: Path | None = None) -> Settings:
         log_dir=root / "logs",
         knowledge_dir=root / "knowledge",
         catalog_path=root / "data" / "songs.json",
+        saved_playlists_path=root / "data" / "saved_playlists.json",
+        agent_run_dir=root / "lab6" / "outputs" / "runs",
+        agent_max_steps=_env_int("ECHOMIND_AGENT_MAX_STEPS", 6),
+        agent_max_tool_calls=_env_int("ECHOMIND_AGENT_MAX_TOOL_CALLS", 6),
+        agent_total_timeout=_env_float("ECHOMIND_AGENT_TOTAL_TIMEOUT", 240.0),
+        agent_llm_timeout=_env_float("ECHOMIND_AGENT_LLM_TIMEOUT", 75.0),
+        agent_tool_timeout=_env_float("ECHOMIND_AGENT_TOOL_TIMEOUT", 5.0),
+        agent_confirm_timeout=_env_float("ECHOMIND_AGENT_CONFIRM_TIMEOUT", 20.0),
     )

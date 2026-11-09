@@ -607,6 +607,100 @@
     }
   }
 
+  /* ---------------- 实验6 · Harness ---------------- */
+  async function runHarness() {
+    const goal = $('#harnessGoal').value.trim();
+    if (!goal) {
+      toast('请先输入 Harness 任务目标');
+      return;
+    }
+    const btn = $('#runHarness');
+    btn.disabled = true;
+    btn.textContent = '运行中…';
+    $('#harnessStatus').className = 'harness-status';
+    $('#harnessStatus').textContent = 'Harness 正在运行：模型决策 → 工具校验/执行 → 结果回传…';
+    $('#harnessFinal').hidden = true;
+    $('#harnessTrace').innerHTML = '';
+    state.busy = true;
+    const started = Date.now();
+    try {
+      const data = await api('/api/agent', {
+        method: 'POST',
+        body: {
+          goal,
+          max_steps: Number($('#harnessSteps').value || 6),
+          confirm: $('#harnessConfirm').value
+        },
+        timeout: 300000
+      });
+      renderHarness(data);
+      log('INFO', 'Harness 完成', { run_id: data.run_id, status: data.status, steps: data.steps });
+      toast('Harness 状态：' + data.status + '（' + ((Date.now() - started) / 1000).toFixed(1) + 's）');
+    } catch (err) {
+      log('ERROR', 'Harness 失败', { message: String(err.message || err) });
+      $('#harnessStatus').className = 'harness-status bad';
+      $('#harnessStatus').textContent = 'Harness 调用失败：' + (err.message || '请检查服务');
+      toast('Harness 调用失败');
+    } finally {
+      state.busy = false;
+      btn.disabled = false;
+      btn.textContent = '运行 Agent';
+    }
+  }
+
+  function renderHarness(data) {
+    const status = $('#harnessStatus');
+    const ok = data.status === 'completed';
+    status.className = 'harness-status ' + (ok ? 'ok' : 'bad');
+    status.textContent = `run_id ${data.run_id} · ${data.status} · ${data.steps} 步 · ${data.tool_calls} 次工具 · ${(data.duration_ms / 1000).toFixed(1)}s · ${data.reason || ''}`;
+
+    const list = $('#harnessTrace');
+    list.innerHTML = '';
+    (data.trace || []).forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'trace-item ' + (item.status === 'error' || item.status === 'rejected' ? 'fallback' : '');
+      const dot = document.createElement('span');
+      dot.className = 'trace-dot';
+      const head = document.createElement('div');
+      head.className = 'trace-head';
+      const title = document.createElement('b');
+      if (item.event === 'model') title.textContent = '模型决策';
+      else if (item.event === 'tool') title.textContent = '工具 · ' + item.tool;
+      else if (item.event === 'confirmation') title.textContent = '人工确认';
+      else if (item.event === 'final_check') title.textContent = '结果检查';
+      else if (item.event === 'tool_validate') title.textContent = '参数校验';
+      else title.textContent = item.event || '事件';
+      const badge = document.createElement('em');
+      badge.textContent = item.status || '';
+      const meta = document.createElement('span');
+      meta.textContent = 'step ' + (item.step || '—') + (item.duration_ms != null ? ' · ' + item.duration_ms + ' ms' : '');
+      head.appendChild(title);
+      head.appendChild(badge);
+      head.appendChild(meta);
+      const detail = document.createElement('div');
+      detail.className = 'trace-detail';
+      if (item.event === 'model') {
+        detail.textContent = (item.raw || '').slice(0, 300);
+      } else if (item.event === 'tool') {
+        detail.textContent = '参数 ' + JSON.stringify(item.arguments || {}) + ' → ' + JSON.stringify(item.result || {});
+      } else {
+        detail.textContent = item.detail || '';
+      }
+      li.appendChild(dot);
+      li.appendChild(head);
+      li.appendChild(detail);
+      list.appendChild(li);
+    });
+
+    const final = $('#harnessFinal');
+    final.hidden = false;
+    const answer = (data.final && data.final.answer) || data.reason || '—';
+    const ids = (data.final && data.final.song_ids) || [];
+    final.innerHTML = `<b>${escapeHtml(ok ? '任务完成' : '未通过最终检查')}</b><br>${escapeHtml(answer)}` +
+      (ids.length ? `<div class="ids">song_ids：${escapeHtml(ids.join(', '))}</div>` : '') +
+      `<div class="ids">运行记录：logs/agent_runs.jsonl · ${escapeHtml(data.run_id || '')}</div>`;
+  }
+
   /* ---------------- 标签页 ---------------- */
   function switchTab(name) {
     $$('.tab').forEach((t) => t.classList.toggle('on', t.dataset.tab === name));
@@ -674,6 +768,7 @@
     $('#question').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') ask();
     });
+    $('#runHarness').addEventListener('click', runHarness);
 
     $('#energy').addEventListener('input', (e) => {
       state.energy = Number(e.target.value);
@@ -732,6 +827,20 @@
     const params = new URLSearchParams(location.search);
     if (params.has('demo')) {
       setTimeout(() => generate(false), 500);
+    }
+    if (params.has('harness_replay')) {
+      switchTab('harness');
+      fetch('lab6/outputs/real_normal.json', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          renderHarness(data);
+          $('#harnessStatus').textContent = '[回放] ' + $('#harnessStatus').textContent;
+          $('#harnessGoal').value = data.goal || $('#harnessGoal').value;
+        })
+        .catch((err) => {
+          $('#harnessStatus').className = 'harness-status bad';
+          $('#harnessStatus').textContent = '回放失败：' + err.message;
+        });
     }
   }
 

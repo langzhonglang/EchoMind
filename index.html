@@ -80,6 +80,7 @@
       <button class="tab on" data-tab="playlist" role="tab">歌单</button>
       <button class="tab" data-tab="ask" role="tab">知识问答 <span class="mini">RAG</span></button>
       <button class="tab" data-tab="trace" role="tab">运行轨迹 <span id="traceCount" class="mini">0</span></button>
+      <button class="tab" data-tab="harness" role="tab">Harness <span class="mini">6</span></button>
     </div>
 
     <!-- 歌单视图 -->
@@ -131,6 +132,36 @@
       </div>
       <ol class="trace-list" id="traceList"></ol>
       <div class="metrics" id="metrics"></div>
+    </div>
+
+    <!-- 实验6：Harness 视图 -->
+    <div class="tab-panel" id="panel-harness" hidden>
+      <div class="result-head">
+        <div>
+          <h2 class="panel-title">实验6 · 单 Agent Harness</h2>
+          <p class="meta-line">模型提出 JSON 动作，程序校验、执行工具、检查结果；写操作先确认。</p>
+        </div>
+      </div>
+      <textarea id="harnessGoal" class="harness-goal" spellcheck="false">为「深夜写代码」生成 6 首歌单：先调用 search_songs 找到候选，再调用 playlist_stats 统计这 6 首歌的能量、BPM 和歌手数，最后在 final.song_ids 中给出选中的 6 首。不要保存。</textarea>
+      <div class="harness-controls">
+        <label>保存确认
+          <select id="harnessConfirm">
+            <option value="reject">拒绝（不写入）</option>
+            <option value="approve">同意（仅保存任务使用）</option>
+          </select>
+        </label>
+        <label>最大步数
+          <select id="harnessSteps">
+            <option value="4">4</option>
+            <option value="6" selected>6</option>
+            <option value="8">8</option>
+          </select>
+        </label>
+        <button class="btn primary" id="runHarness">运行 Agent</button>
+      </div>
+      <div class="harness-status" id="harnessStatus">尚未运行。Harness 会记录 run_id、步数、工具、耗时与最终状态。</div>
+      <ol class="trace-list" id="harnessTrace"></ol>
+      <div class="harness-final" id="harnessFinal" hidden></div>
     </div>
 
     <div class="thinking" id="thinking" hidden>

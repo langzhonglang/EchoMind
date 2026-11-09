@@ -22,9 +22,11 @@ if __package__ in {None, ""}:
 from echomind.agent import Agent
 from echomind.catalog import Catalog
 from echomind.config import Settings, load_settings
+from echomind.harness import AgentHarness, HarnessConfig
 from echomind.knowledge import KnowledgeBase
 from echomind.llm import build_llm
 from echomind.textutil import truncate
+from echomind.tools import ToolRegistry
 
 
 def configure_logging(settings: Settings) -> logging.Logger:
@@ -51,6 +53,7 @@ class Service:
         self.kb = KnowledgeBase(settings.knowledge_dir, settings.knowledge_index_path)
         self.llm = build_llm(settings)
         self.agent = Agent(settings, self.catalog, self.kb, self.llm)
+        self.tools = ToolRegistry(self.catalog, settings.saved_playlists_path)
         self._lock = threading.Lock()
         self.logger.info(
             "EchoMind 启动 provider=%s model=%s catalog=%s chunks=%s",
@@ -60,6 +63,13 @@ class Service:
     def health(self) -> dict:
         data = self.agent.health()
         data["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        data["tools"] = [t["name"] for t in self.tools.schemas()]
+        data["agent_defaults"] = {
+            "max_steps": self.settings.agent_max_steps,
+            "max_tool_calls": self.settings.agent_max_tool_calls,
+            "total_timeout": self.settings.agent_total_timeout,
+            "confirm_timeout": self.settings.agent_confirm_timeout,
+        }
         return data
 
     def generate(self, query: str, filters: dict, plan_version: str = "v2") -> dict:
@@ -86,6 +96,31 @@ class Service:
     def reload_knowledge(self) -> dict:
         self.kb.reload(rebuild=True)
         return {"ok": True, "stats": self.kb.stats}
+
+    def tool_schemas(self) -> dict:
+        return {"ok": True, "tools": self.tools.schemas()}
+
+    def run_agent(self, goal: str, max_steps: int = 6, confirm: str = "reject",
+                  success_criteria: dict | None = None) -> dict:
+        """同步运行一次单 Agent Harness；confirm 是调用方显式给出的用户决定。"""
+        with self._lock:
+            config = HarnessConfig(
+                max_steps=max_steps,
+                max_tool_calls=max(2, min(8, max_steps + 1)),
+                total_timeout=self.settings.agent_total_timeout,
+                llm_timeout=self.settings.agent_llm_timeout,
+                tool_timeout=self.settings.agent_tool_timeout,
+                confirm_timeout=self.settings.agent_confirm_timeout,
+                native_tools=self.settings.provider != "mock",
+            )
+            harness = AgentHarness(
+                self.llm, self.tools, config,
+                log_dir=self.settings.log_dir,
+                run_dir=self.settings.agent_run_dir,
+            )
+            decision = "approve" if str(confirm).lower() in {"approve", "yes", "true", "1"} else "reject"
+            return harness.run(goal, confirm=lambda request: decision,
+                               success_criteria=success_criteria)
 
 
 class EchoMindHandler(BaseHTTPRequestHandler):
@@ -151,6 +186,9 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         if path == "/api/songs":
             self._send_json(200, self.service.songs())
             return
+        if path == "/api/tools":
+            self._send_json(200, self.service.tool_schemas())
+            return
         if path == "/api/demo":
             self._send_json(200, {
                 "ok": True,
@@ -200,6 +238,23 @@ class EchoMindHandler(BaseHTTPRequestHandler):
                     k = 4
                 result = self.service.ask(question, k=max(1, min(k, 6)))
                 self._send_json(200, result)
+            elif path == "/api/agent":
+                goal = str(body.get("goal") or "").strip()
+                if not goal:
+                    self._error(400, "EMPTY_GOAL", "请输入 Agent 任务目标", request_id)
+                    return
+                if len(goal) > 1200:
+                    self._error(413, "GOAL_TOO_LONG", "任务目标不能超过 1200 字", request_id)
+                    return
+                try:
+                    max_steps = int(body.get("max_steps") or 6)
+                except (TypeError, ValueError):
+                    max_steps = 6
+                confirm = str(body.get("confirm") or "reject")
+                criteria = body.get("success_criteria") if isinstance(body.get("success_criteria"), dict) else None
+                result = self.service.run_agent(goal, max_steps=max(1, min(max_steps, 8)),
+                                                confirm=confirm, success_criteria=criteria)
+                self._send_json(200, result)
             elif path == "/api/knowledge/reload":
                 self._send_json(200, self.service.reload_knowledge())
             else:
@@ -208,7 +263,7 @@ class EchoMindHandler(BaseHTTPRequestHandler):
             elapsed = int((time.time() - started) * 1000)
             self.service.logger.info(
                 "API %s status=200 ms=%s query=%s",
-                path, elapsed, truncate(body.get("query") or body.get("question") or "", 60),
+                path, elapsed, truncate(body.get("query") or body.get("question") or body.get("goal") or "", 60),
             )
         except ValueError as exc:
             self._error(400, "BAD_REQUEST", str(exc), request_id)

@@ -22,11 +22,12 @@ MOOD_SYNONYMS = {
     "伤感": "忧郁", "难过": "忧郁", "emo": "忧郁", "悲伤": "忧郁", "低落": "忧郁", "忧郁": "忧郁",
     "怀旧": "怀旧", "复古": "怀旧", "回忆": "怀旧",
     "浪漫": "浪漫", "甜蜜": "浪漫", "恋爱": "浪漫",
-    "专注": "专注", "集中": "专注", "学习": "专注",
+    "专注": "专注", "集中": "专注", "学习": "专注", "study": "专注", "focus": "专注",
     "热血": "热血", "燃": "热血", "励志": "热血", "有力量": "热血",
     "治愈": "治愈", "温暖": "治愈", "疗愈": "治愈",
     "孤独": "孤独", "寂寞": "孤独", "独处": "孤独",
-    "深夜": "深夜", "夜晚": "深夜", "熬夜": "深夜",
+    "深夜": "深夜", "夜晚": "深夜", "熬夜": "深夜", "night": "深夜",
+    "chill": "平静", "relax": "平静", "sad": "忧郁", "happy": "元气",
 }
 
 SCENE_SYNONYMS = {
@@ -41,10 +42,12 @@ SCENE_SYNONYMS = {
     "独处": "独处", "一个人": "独处", "发呆": "独处", "寂寞": "独处",
     "深夜": "深夜", "半夜": "深夜", "凌晨": "深夜",
     "加班": "加班", "熬夜工作": "加班",
+    "night": "深夜", "study": "学习", "coding": "学习", "work": "加班",
+    "workout": "健身", "sleep": "睡前",
 }
 
 GENRE_SYNONYMS = {
-    "电子": "EDM", "电音": "EDM", "edm": "EDM", "synth": "Synthwave", "合成器": "Synthwave",
+    "电子": "EDM", "电音": "EDM", "edm": "EDM", "electronic": "EDM", "synth": "Synthwave", "合成器": "Synthwave",
     "摇滚": "Indie Rock", "rock": "Indie Rock", "吉他": "Indie Rock",
     "民谣": "民谣", "folk": "Folk", "清新": "Folk",
     "爵士": "Jazz", "jazz": "Jazz", "慵懒": "Jazz", "蓝调": "Soul", "soul": "Soul",
@@ -52,6 +55,7 @@ GENRE_SYNONYMS = {
     "lofi": "Lo-fi", "lo-fi": "Lo-fi", "低保真": "Lo-fi", "白噪音": "Ambient",
     "流行": "Indie Pop", "pop": "Indie Pop", "热门": "Indie Pop",
     "纯音乐": "Ambient", "轻音乐": "Ambient", "器乐": "Ambient", "ambient": "Ambient",
+    "instrumental": "Ambient", "chill": "Lo-fi",
     "城市流行": "City Pop", "city pop": "City Pop",
     "梦幻": "Dream Pop", "dream pop": "Dream Pop",
     "金属": "Metal", "metal": "Metal",
@@ -59,8 +63,8 @@ GENRE_SYNONYMS = {
 }
 
 LANG_SYNONYMS = {
-    "中文": "华语", "华语": "华语", "国语": "华语", "汉语": "华语",
-    "英文": "英语", "英语": "英语", "欧美": "英语",
+    "中文": "华语", "华语": "华语", "国语": "华语", "汉语": "华语", "chinese": "华语",
+    "英文": "英语", "英语": "英语", "欧美": "英语", "english": "英语",
     "纯音乐": "纯音乐", "无人声": "纯音乐", "器乐": "纯音乐", "instrumental": "纯音乐",
 }
 

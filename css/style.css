@@ -455,3 +455,25 @@ select{
   .ask-box .btn{width:100%}
 }
 [hidden]{display:none !important}
+
+/* ============================================================
+ *  实验6 · Harness 视图
+ * ============================================================ */
+.harness-goal{height:104px;margin-top:8px}
+.harness-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.harness-controls label{display:grid;gap:5px;font-size:11px;color:var(--muted)}
+.harness-controls select{min-width:120px}
+.harness-controls .btn{flex:0 0 auto;padding:10px 18px}
+.harness-status{
+  padding:10px 12px;border-radius:10px;font-size:11.5px;line-height:1.6;
+  color:#9aa8ca;background:rgba(255,255,255,.035);border:1px solid var(--line);
+}
+.harness-status.ok{color:#7ef0d0;border-color:rgba(126,240,208,.25);background:rgba(34,224,122,.06)}
+.harness-status.bad{color:#ffbd7a;border-color:rgba(255,180,74,.25);background:rgba(255,180,74,.06)}
+.harness-final{
+  margin-top:14px;padding:14px 15px;border-radius:14px;font-size:12px;line-height:1.8;
+  color:#cbd5ef;background:linear-gradient(135deg,rgba(108,92,231,.14),rgba(0,210,255,.06));
+  border:1px solid rgba(0,210,255,.18);
+}
+.harness-final b{color:#7fe7ff}
+.harness-final .ids{color:#9aa8ca;font-size:11px;margin-top:5px}

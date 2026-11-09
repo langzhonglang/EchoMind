@@ -15,7 +15,7 @@ EchoMind 是一个可运行的「自然语言 → 个性化歌单」应用。它
 | 可解释 | 推荐理由 | 推荐理由 + Top-k 片段 + `[K1]` 引用 + 引用有效性校验 |
 | 交互 | 歌单 + 播放器 | 歌单 / 知识问答 / Agent 运行轨迹三个视图 |
 | 异常 | 空输入、空曲库、非法记录 | 另含 LLM 超时/限流/坏 JSON、引用越界、越权请求、检索无结果 |
-| 测试 | 8 个前端用例 | 24 个 Python 单元/接口测试 + 8 组直接模型/RAG 对比 |
+| 测试 | 8 个前端用例 | 41 个 Python 单元/接口测试（含 16 个 Harness/工具） + 8 组直接模型/RAG 对比 |
 
 ## 2. 快速开始
 
@@ -71,7 +71,8 @@ ai-playlist/
 ├── knowledge/                 5 篇自编资料 + 自动生成的 index.json
 ├── data/songs.json            24 首虚构歌曲（唯一数据源）
 ├── index.html / css / js      前端（无框架）
-├── tests/test_core.py         24 个测试
+├── tests/test_core.py         25 个回归测试
+├── tests/test_harness.py      16 个 Harness/工具测试
 ├── lab5/
 │   ├── run_experiments.py     真实云端实验脚本
 │   └── outputs/               每次运行的 JSON/CSV/Markdown 证据
@@ -139,7 +140,7 @@ python scripts/build_knowledge.py --show 5
 ## 7. 运行实验与测试
 
 ```bash
-# 24 个单元/接口测试
+# 41 个单元/接口测试
 python -m unittest discover -s tests -v
 
 # 真实云端实验：Prompt v1/v2、知识库、RAG 链路、8 组对比
@@ -156,7 +157,27 @@ python lab5/run_experiments.py --mode compare --provider mock --limit 1
 - `comparison.json` / `.csv` / `.md`：8 组直接模型 vs RAG 的答案、耗时、token、引用有效性；
 - `run_meta.json`：模型、参数、知识库/曲库统计。
 
-## 8. 已知边界
+## 8. 实验6：工具调用、Agent 与 Harness
+
+在实验5 的 RAG 主流程之外，增加独立的工具型单 Agent 入口：
+
+- `echomind/tools.py`：`search_songs`、`playlist_stats`、`save_playlist`、`submit_result`，含 JSON Schema、白名单、权限、超时和幂等；
+- `echomind/harness.py`：原生 tools 循环、上下文、确认门、步数/工具/时限、结果检查、日志；
+- `POST /api/agent`：同步运行，`confirm=approve|reject` 用于写工具确认；
+- `GET /api/tools`：查看工具 Schema；
+- 页面新增 `Harness` 标签，展示决策/工具/结果检查；`?harness_replay=1` 可回放已保存的真实运行记录。
+
+```bash
+python lab6/check_tools.py               # 工具正确/错误参数直测
+python lab6/run_agent.py --scenario normal --provider cloud
+python lab6/run_agent.py --scenario save --confirm ask
+python lab6/run_cases.py                 # 5 类测试证据
+python -m unittest discover -s tests -v  # 41 个测试
+```
+
+运行记录在 `lab6/outputs/runs/<run_id>.json`，摘要追加到 `logs/agent_runs.jsonl`；`save_playlist` 只写 `data/saved_playlists.json`（已忽略），默认拒绝，不静默写入。
+
+## 9. 已知边界
 
 - 曲库是 24 首**虚构**歌曲，不提供真实音频、歌词或下载；底部播放器是进度模拟，不是真实音频分析。
 - 知识库只有 5 篇策展资料，不能回答具体歌曲的创作背景、歌词或真实艺人事实；这类问题应明确说“资料不足”。
@@ -164,9 +185,10 @@ python lab5/run_experiments.py --mode compare --provider mock --limit 1
 - 没有用户账户与长期偏好存储；`localStorage`/数据库属于后续迭代。
 - 默认云端接口是公共免费额度，可能限流；课堂演示可换成自己的兼容服务。
 
-## 9. 版本
+## 10. 版本
 
 - `v1.1.0`：旧版纯前端规则 Demo（播放器为主）。
 - `v2.0.0`：LLM + RAG + Agent 重构，完成实验 5。
+- `v2.1.0`：原生工具调用、单 Agent Harness、人工确认、5 类测试，完成实验 6。
 
 所有歌曲、歌手、专辑均为虚构，仅用于课程实验。

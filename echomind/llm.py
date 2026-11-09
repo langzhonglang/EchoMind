@@ -36,6 +36,7 @@ class LLMResponse:
     attempts: int = 1
     request_id: str = ""
     raw_model: str = ""
+    tool_calls: list[dict] = field(default_factory=list)
 
 
 class CallLogger:
@@ -79,6 +80,8 @@ class CloudLLM:
         temperature: float | None = None,
         json_mode: bool = True,
         timeout: float | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         if not self.settings.base_url:
             raise LLMError("未配置 ECHOMIND_BASE_URL", retryable=False)
@@ -90,8 +93,11 @@ class CloudLLM:
             "max_tokens": max_tokens or self.settings.max_tokens,
             "stream": False,
         }
-        if json_mode:
+        if json_mode and not tools:
             payload["response_format"] = {"type": "json_object"}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice or "auto"
 
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.settings.api_key:
@@ -114,8 +120,8 @@ class CloudLLM:
                 with urllib.request.urlopen(req, timeout=timeout or self.settings.timeout) as resp:
                     raw_bytes = resp.read()
                     raw = json.loads(raw_bytes.decode("utf-8", errors="replace"))
-                content = self._extract_content(raw)
-                if not content:
+                content, tool_calls = self._extract_message(raw)
+                if not content and not tool_calls:
                     raise LLMError("模型返回空内容", retryable=True)
                 usage = raw.get("usage") or {}
                 raw_model = str(raw.get("model") or "")
@@ -128,6 +134,7 @@ class CloudLLM:
                     usage=usage,
                     attempts=attempts,
                     request_id=str(raw.get("id") or ""),
+                    tool_calls=tool_calls,
                 )
                 self.last_error = ""
                 self.last_latency_ms = result.latency_ms
@@ -180,7 +187,7 @@ class CloudLLM:
         raise last_exc or LLMError("LLM 调用失败")
 
     @staticmethod
-    def _extract_content(raw: dict) -> str:
+    def _extract_message(raw: dict) -> tuple[str, list[dict]]:
         try:
             message = raw["choices"][0]["message"]
         except (KeyError, IndexError, TypeError):
@@ -189,9 +196,17 @@ class CloudLLM:
         if isinstance(content, list):
             # 兼容部分服务返回的 content parts
             content = "".join(str(p.get("text", "")) for p in content if isinstance(p, dict))
-        if not content:
+        tool_calls = message.get("tool_calls") or []
+        if not isinstance(tool_calls, list):
+            tool_calls = []
+        # 原生工具调用时 content 可以为空；此时不要把 reasoning 当成动作。
+        if not content and not tool_calls:
             content = message.get("reasoning_content") or message.get("reasoning") or ""
-        return str(content or "").strip()
+        return str(content or "").strip(), tool_calls
+
+    @staticmethod
+    def _extract_content(raw: dict) -> str:
+        return CloudLLM._extract_message(raw)[0]
 
     def _log(self, messages: list[dict], payload: dict, result: LLMResponse, error: str | None) -> None:
         if not self.logger.enabled:
@@ -212,6 +227,7 @@ class CloudLLM:
                 "response_format": payload.get("response_format"),
             },
             "response": result.content,
+            "tool_calls": result.tool_calls,
         }
         self.logger.write(record)
 

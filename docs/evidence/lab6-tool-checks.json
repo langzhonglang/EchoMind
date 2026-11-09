@@ -1,0 +1,275 @@
+[
+  {
+    "note": "正确参数",
+    "tool": "search_songs",
+    "args": {
+      "moods": [
+        "深夜",
+        "专注"
+      ],
+      "limit": 6
+    },
+    "result": {
+      "ok": true,
+      "tool": "search_songs",
+      "arguments": {
+        "moods": [
+          "深夜",
+          "专注"
+        ],
+        "energy_min": 0,
+        "energy_max": 100,
+        "limit": 6
+      },
+      "result": {
+        "count": 6,
+        "total_matched": 24,
+        "filters": {
+          "moods": [
+            "深夜",
+            "专注"
+          ],
+          "scenes": [],
+          "genres": [],
+          "lang": "any",
+          "energy_min": 0,
+          "energy_max": 100,
+          "limit": 6
+        },
+        "songs": [
+          {
+            "id": "s01",
+            "title": "午夜霓虹",
+            "artist": "林昭",
+            "genre": "Synthwave",
+            "energy": 45,
+            "tempo": 92,
+            "lang": "华语",
+            "moods": [
+              "深夜",
+              "孤独",
+              "怀旧"
+            ],
+            "scenes": [
+              "深夜",
+              "独处",
+              "通勤"
+            ],
+            "score": 71.9,
+            "reasons": [
+              "情绪命中 深夜",
+              "能量 45 接近目标 50"
+            ]
+          },
+          {
+            "id": "s14",
+            "title": "失眠博物馆",
+            "artist": "陈屿",
+            "genre": "Bedroom Pop",
+            "energy": 28,
+            "tempo": 68,
+            "lang": "华语",
+            "moods": [
+              "深夜",
+              "孤独",
+              "忧郁"
+            ],
+            "scenes": [
+              "深夜",
+              "独处",
+              "睡前"
+            ],
+            "score": 68.2,
+            "reasons": [
+              "情绪命中 深夜"
+            ]
+          },
+          {
+            "id": "s07",
+            "title": "Static Bloom",
+            "artist": "Ivy Loops",
+            "genre": "Lo-fi",
+            "energy": 25,
+            "tempo": 70,
+            "lang": "纯音乐",
+            "moods": [
+              "专注",
+              "平静"
+            ],
+            "scenes": [
+              "学习",
+              "加班"
+            ],
+            "score": 67.5,
+            "reasons": [
+              "情绪命中 专注"
+            ]
+          },
+          {
+            "id": "s21",
+            "title": "数据洪流",
+            "artist": "VOLT",
+            "genre": "Techno",
+            "energy": 84,
+            "tempo": 126,
+            "lang": "纯音乐",
+            "moods": [
+              "专注",
+              "热血"
+            ],
+            "scenes": [
+              "加班",
+              "健身"
+            ],
+            "score": 65.6,
+            "reasons": [
+              "情绪命中 专注"
+            ]
+          },
+          {
+            "id": "s15",
+            "title": "Solar Drift",
+            "artist": "Orbital Kid",
+            "genre": "Ambient",
+            "energy": 15,
+            "tempo": 60,
+            "lang": "纯音乐",
+            "moods": [
+              "平静",
+              "专注"
+            ],
+            "scenes": [
+              "学习",
+              "睡前"
+            ],
+            "score": 65.4,
+            "reasons": [
+              "情绪命中 专注"
+            ]
+          },
+          {
+            "id": "s12",
+            "title": "空调房里的海",
+            "artist": "咸鱼计划",
+            "genre": "Indie Rock",
+            "energy": 50,
+            "tempo": 104,
+            "lang": "华语",
+            "moods": [
+              "治愈",
+              "忧郁"
+            ],
+            "scenes": [
+              "独处",
+              "雨天"
+            ],
+            "score": 58.0,
+            "reasons": [
+              "能量 50 接近目标 50"
+            ]
+          }
+        ]
+      },
+      "elapsed_ms": 1,
+      "cancelled": false
+    }
+  },
+  {
+    "note": "错误参数：limit 越界",
+    "tool": "search_songs",
+    "args": {
+      "limit": 99
+    },
+    "result": {
+      "ok": false,
+      "tool": "search_songs",
+      "error": {
+        "code": "out_of_range",
+        "message": "limit 不能大于 12",
+        "field": "limit"
+      },
+      "elapsed_ms": 0
+    }
+  },
+  {
+    "note": "正确参数",
+    "tool": "playlist_stats",
+    "args": {
+      "song_ids": [
+        "s01",
+        "s14"
+      ]
+    },
+    "result": {
+      "ok": true,
+      "tool": "playlist_stats",
+      "arguments": {
+        "song_ids": [
+          "s01",
+          "s14"
+        ]
+      },
+      "result": {
+        "count": 2,
+        "avg_energy": 36.5,
+        "energy_min": 28,
+        "energy_max": 45,
+        "bpm_min": 68,
+        "bpm_max": 92,
+        "artists": 2,
+        "max_per_artist": 1,
+        "artist_counts": {
+          "林昭": 1,
+          "陈屿": 1
+        },
+        "genres": {
+          "Synthwave": 1,
+          "Bedroom Pop": 1
+        },
+        "song_ids": [
+          "s01",
+          "s14"
+        ]
+      },
+      "elapsed_ms": 2,
+      "cancelled": false
+    }
+  },
+  {
+    "note": "错误参数：未知歌曲",
+    "tool": "playlist_stats",
+    "args": {
+      "song_ids": [
+        "s01",
+        "s999"
+      ]
+    },
+    "result": {
+      "ok": false,
+      "tool": "playlist_stats",
+      "error": {
+        "code": "unknown_song",
+        "message": "曲库中不存在：s999",
+        "field": "song_ids"
+      },
+      "elapsed_ms": 0
+    }
+  },
+  {
+    "note": "错误参数：未注册工具",
+    "tool": "os_system",
+    "args": {
+      "cmd": "dir"
+    },
+    "result": {
+      "ok": false,
+      "tool": "os_system",
+      "error": {
+        "code": "unknown_tool",
+        "message": "工具 'os_system' 不在允许列表内",
+        "field": "tool"
+      },
+      "elapsed_ms": 0
+    }
+  }
+]

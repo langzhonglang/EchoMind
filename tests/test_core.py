@@ -258,6 +258,13 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(data["provider"], "mock")
         self.assertGreaterEqual(data["knowledge"]["chunks"], 20)
 
+    def test_tools_api(self):
+        data = self.request("/api/tools")
+        self.assertTrue(data["ok"])
+        names = {t["name"] for t in data["tools"]}
+        self.assertTrue({"search_songs", "playlist_stats", "save_playlist"} <= names)
+        self.assertTrue(any(t["requires_confirmation"] for t in data["tools"]))
+
     def test_generate_api(self):
         data = self.request("/api/generate", {
             "query": "深夜一个人在写代码，想要安静专注一点的中文歌",
