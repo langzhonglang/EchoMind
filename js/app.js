@@ -801,10 +801,10 @@
     }
   }
 
-  async function submitTask() {
+  async function submitTask(force) {
     const kind = $('#taskKind').value;
     const text = $('#taskInput').value.trim();
-    if (!text) { toast('请输入任务内容'); return; }
+    if (!text && !force) { toast('请输入任务内容'); return; }
     let input = {};
     if (kind === 'ask') input = { question: text };
     else if (kind === 'generate') input = { query: text, filters: {} };
@@ -946,6 +946,19 @@
     const params = new URLSearchParams(location.search);
     if (params.has('demo')) {
       setTimeout(() => generate(false), 500);
+    }
+    if (params.has('ask_trace_demo')) {
+      switchTab('ask');
+      $('#question').value = '健身歌单的 BPM 和能量区间是多少？';
+      setTimeout(async () => {
+        try { await ask(); switchTab('trace'); } catch (e) { /* 页面已有错误提示 */ }
+      }, 500);
+    }
+    if (params.has('task_demo_fail')) {
+      switchTab('tasks');
+      $('#taskKind').value = 'ask';
+      $('#taskInput').value = '';
+      setTimeout(() => submitTask(true), 500);
     }
     if (params.has('task_demo')) {
       switchTab('tasks');
