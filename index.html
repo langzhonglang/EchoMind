@@ -81,6 +81,7 @@
       <button class="tab" data-tab="ask" role="tab">知识问答 <span class="mini">RAG</span></button>
       <button class="tab" data-tab="trace" role="tab">运行轨迹 <span id="traceCount" class="mini">0</span></button>
       <button class="tab" data-tab="harness" role="tab">Harness <span class="mini">6</span></button>
+      <button class="tab" data-tab="tasks" role="tab">任务 <span class="mini">8</span></button>
     </div>
 
     <!-- 歌单视图 -->
@@ -162,6 +163,32 @@
       <div class="harness-status" id="harnessStatus">尚未运行。Harness 会记录 run_id、步数、工具、耗时与最终状态。</div>
       <ol class="trace-list" id="harnessTrace"></ol>
       <div class="harness-final" id="harnessFinal" hidden></div>
+    </div>
+
+    <!-- 实验8：异步任务 -->
+    <div class="tab-panel" id="panel-tasks" hidden>
+      <div class="result-head">
+        <div>
+          <h2 class="panel-title">实验8 · 后台任务与状态</h2>
+          <p class="meta-line">任务提交后由后端线程执行；可查看状态、取消和重试。取消只丢弃迟到结果，不强杀模型调用。</p>
+        </div>
+      </div>
+      <div class="task-controls">
+        <label>任务类型
+          <select id="taskKind">
+            <option value="ask">知识问答</option>
+            <option value="generate">生成歌单</option>
+            <option value="agent">Harness 任务</option>
+          </select>
+        </label>
+        <input id="taskInput" type="text" maxlength="500" value="健身歌单的 BPM 和能量区间是多少？" />
+        <button class="btn primary" id="taskSubmit">提交任务</button>
+        <button class="btn ghost" id="taskCancel" disabled>取消</button>
+        <button class="btn ghost" id="taskRetry" disabled>重试</button>
+      </div>
+      <div class="task-status" id="taskStatus">尚未提交。任务状态会显示 queued / running / succeeded / failed / cancelled。</div>
+      <div class="task-result" id="taskResult" hidden></div>
+      <ol class="trace-list" id="taskTrace"></ol>
     </div>
 
     <div class="thinking" id="thinking" hidden>

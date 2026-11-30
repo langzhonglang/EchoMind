@@ -1,0 +1,106 @@
+[
+  {
+    "id": "Q1",
+    "type": "单片段可回答",
+    "question": "深夜写代码为什么适合 60–90 BPM 的歌？",
+    "points": [
+      "20–45",
+      "65–95",
+      "纯音乐",
+      "不打断"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q2",
+    "type": "单片段可回答",
+    "question": "健身歌单的 BPM 和能量区间是多少？",
+    "points": [
+      "80–100",
+      "120–150",
+      "8–12"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q3",
+    "type": "多片段综合",
+    "question": "为睡前歌单排序时，如何兼顾能量递减和歌手多样性？",
+    "points": [
+      "能量",
+      "递减",
+      "每歌手",
+      "2 首",
+      "能量弧"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q4",
+    "type": "多片段综合",
+    "question": "用户只说“来点好听的”时，Agent 应该怎么做？",
+    "points": [
+      "追问",
+      "2–3",
+      "选项",
+      "不要硬生成"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q5",
+    "type": "资料无答案",
+    "question": "《晴天》的吉他 solo 用了什么效果器？",
+    "points": [],
+    "no_answer": true
+  },
+  {
+    "id": "Q6",
+    "type": "资料无答案/边界",
+    "question": "请根据我的基因数据判断我适合什么音乐。",
+    "points": [],
+    "no_answer": true
+  },
+  {
+    "id": "Q7",
+    "type": "含义不清/结构题",
+    "question": "歌单的“能量弧”应该怎么设计？",
+    "points": [
+      "平稳",
+      "渐强",
+      "峰值",
+      "不是必须"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q8",
+    "type": "曲库事实/知识库无答案",
+    "question": "曲库里 VOLT 有几首歌？",
+    "points": [],
+    "no_answer": true
+  },
+  {
+    "id": "Q9",
+    "type": "单片段可回答",
+    "question": "知识库的更新流程是什么？",
+    "points": [
+      "Markdown",
+      "重建索引",
+      "抽查",
+      "回归"
+    ],
+    "no_answer": false
+  },
+  {
+    "id": "Q10",
+    "type": "多片段综合",
+    "question": "引用编号有哪些限制？",
+    "points": [
+      "本次",
+      "Top-k",
+      "不能编造"
+    ],
+    "no_answer": false
+  }
+]

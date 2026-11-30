@@ -14,7 +14,7 @@ import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,6 +27,7 @@ from echomind.knowledge import KnowledgeBase
 from echomind.llm import build_llm
 from echomind.textutil import truncate
 from echomind.tools import ToolRegistry
+from echomind.tasks import TaskManager
 
 
 def configure_logging(settings: Settings) -> logging.Logger:
@@ -54,11 +55,36 @@ class Service:
         self.llm = build_llm(settings)
         self.agent = Agent(settings, self.catalog, self.kb, self.llm)
         self.tools = ToolRegistry(self.catalog, settings.saved_playlists_path)
+        self.tasks = TaskManager(self._run_task, settings.log_dir / "tasks")
         self._lock = threading.Lock()
         self.logger.info(
             "EchoMind 启动 provider=%s model=%s catalog=%s chunks=%s",
             settings.provider, settings.model, self.catalog.stats, self.kb.stats,
         )
+
+    def _run_task(self, kind: str, request: dict) -> dict:
+        """任务线程的实际执行入口；所有参数在这里再次校验。"""
+        if kind == "generate":
+            query = str(request.get("query") or "").strip()
+            if not query:
+                raise ValueError("query 不能为空")
+            filters = request.get("filters") if isinstance(request.get("filters"), dict) else {}
+            version = str(request.get("plan_version") or "v2")
+            return self.generate(query, filters, plan_version=version)
+        if kind == "ask":
+            question = str(request.get("question") or "").strip()
+            if not question:
+                raise ValueError("question 不能为空")
+            return self.ask(question, k=max(1, min(int(request.get("k") or 4), 6)))
+        if kind == "agent":
+            goal = str(request.get("goal") or "").strip()
+            if not goal:
+                raise ValueError("goal 不能为空")
+            max_steps = max(1, min(int(request.get("max_steps") or 6), 8))
+            return self.run_agent(goal, max_steps=max_steps,
+                                  confirm=str(request.get("confirm") or "reject"),
+                                  success_criteria=request.get("success_criteria"))
+        raise ValueError("未知任务类型：" + kind)
 
     def health(self) -> dict:
         data = self.agent.health()
@@ -189,6 +215,18 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         if path == "/api/tools":
             self._send_json(200, self.service.tool_schemas())
             return
+        if path == "/api/tasks":
+            session_id = parse_qs(parsed.query).get("session_id", [""])[0]
+            self._send_json(200, self.service.tasks.list(session_id))
+            return
+        if path.startswith("/api/tasks/"):
+            task_id = path[len("/api/tasks/"):].strip("/")
+            task = self.service.tasks.get(task_id)
+            if task is None:
+                self._error(404, "TASK_NOT_FOUND", "任务不存在", uuid.uuid4().hex[:10])
+            else:
+                self._send_json(200, {"ok": True, "task": task})
+            return
         if path == "/api/demo":
             self._send_json(200, {
                 "ok": True,
@@ -255,6 +293,32 @@ class EchoMindHandler(BaseHTTPRequestHandler):
                 result = self.service.run_agent(goal, max_steps=max(1, min(max_steps, 8)),
                                                 confirm=confirm, success_criteria=criteria)
                 self._send_json(200, result)
+            elif path == "/api/tasks":
+                kind = str(body.get("kind") or "").strip()
+                request = body.get("input") if isinstance(body.get("input"), dict) else {}
+                if not request:
+                    request = {k: v for k, v in body.items() if k not in {"kind", "session_id", "request_id"}}
+                data = self.service.tasks.submit(
+                    kind, request,
+                    session_id=str(body.get("session_id") or ""),
+                    request_id=str(body.get("request_id") or ""),
+                )
+                self._send_json(202, {"ok": True, "task": data})
+            elif path.startswith("/api/tasks/") and path.endswith("/cancel"):
+                task_id = path[len("/api/tasks/"):-len("/cancel")].strip("/")
+                task = self.service.tasks.cancel(task_id)
+                if task is None:
+                    self._error(404, "TASK_NOT_FOUND", "任务不存在", request_id)
+                else:
+                    self._send_json(200, {"ok": True, "task": task})
+            elif path.startswith("/api/tasks/") and path.endswith("/retry"):
+                task_id = path[len("/api/tasks/"):-len("/retry")].strip("/")
+                override = body.get("input") if isinstance(body.get("input"), dict) else None
+                task = self.service.tasks.retry(task_id, request=override)
+                if task is None:
+                    self._error(404, "TASK_NOT_FOUND", "任务不存在", request_id)
+                else:
+                    self._send_json(202, {"ok": True, "task": task})
             elif path == "/api/knowledge/reload":
                 self._send_json(200, self.service.reload_knowledge())
             else:

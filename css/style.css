@@ -477,3 +477,13 @@ select{
 }
 .harness-final b{color:#7fe7ff}
 .harness-final .ids{color:#9aa8ca;font-size:11px;margin-top:5px}
+
+/* 实验8：后台任务 */
+.task-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:12px 0}
+.task-controls label{display:grid;gap:5px;font-size:11px;color:var(--muted)}
+.task-controls input{min-width:300px;flex:1}
+.task-controls select{min-width:130px}
+.task-status{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);font-size:12px;line-height:1.6}
+.task-status.good{border-color:rgba(66,220,160,.55)}
+.task-status.bad{border-color:rgba(255,120,120,.55)}
+.task-result{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);font-size:12px;line-height:1.7;white-space:pre-wrap}

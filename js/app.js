@@ -731,6 +731,121 @@
     });
   }
 
+  /* ---------------- 实验8：任务状态 ---------------- */
+  const TASK_LABELS = {
+    queued: '排队中', running: '处理中', succeeded: '成功',
+    failed: '失败', cancelled: '已取消'
+  };
+  let taskId = localStorage.getItem('echomind.task_id') || '';
+  let taskPoll = null;
+  function taskSession() {
+    let sid = localStorage.getItem('echomind.session_id');
+    if (!sid) {
+      sid = 'session-' + Math.random().toString(16).slice(2, 12);
+      localStorage.setItem('echomind.session_id', sid);
+    }
+    return sid;
+  }
+
+  function renderTask(task) {
+    if (!task) return;
+    taskId = task.task_id;
+    localStorage.setItem('echomind.task_id', taskId);
+    const status = $('#taskStatus');
+    const text = TASK_LABELS[task.status] || task.status;
+    status.className = 'task-status' + (task.status === 'succeeded' ? ' good' : (task.status === 'failed' || task.status === 'cancelled' ? ' bad' : ''));
+    status.textContent = '任务 ' + task.task_id + ' · ' + text + ' · ' + task.kind +
+      (task.cancel_requested && task.status === 'running' ? '（已请求取消，等待当前调用结束）' : '');
+    const terminal = ['succeeded', 'failed', 'cancelled'].includes(task.status);
+    $('#taskCancel').disabled = terminal;
+    $('#taskRetry').disabled = !terminal;
+    const box = $('#taskResult');
+    if (terminal && (task.result || task.error)) {
+      box.hidden = false;
+      if (task.error) {
+        box.textContent = '错误：' + (task.error.code || 'ERROR') + '\n' + (task.error.message || '');
+      } else {
+        const r = task.result || {};
+        let body = '';
+        if (r.answer) body = r.answer + '\n\n引用：' + ((r.citations || []).join(', ') || '无');
+        else if (r.title) body = r.title + '\n' + (r.summary || '') + '\n歌曲数：' + ((r.playlist && r.playlist.tracks) || []).length;
+        else if (r.status) body = '状态：' + r.status + '\n' + (r.reason || '');
+        else body = JSON.stringify(r, null, 2).slice(0, 4000);
+        box.textContent = body;
+      }
+    } else {
+      box.hidden = true;
+    }
+    const list = $('#taskTrace');
+    list.innerHTML = '';
+    const steps = (task.result && (task.result.agent_trace || task.result.trace)) || [];
+    steps.forEach((s) => {
+      const li = document.createElement('li');
+      li.textContent = (s.step || s.tool || 'step') + ' · ' + (s.status || '') +
+        (s.ms !== undefined ? ' · ' + s.ms + 'ms' : '') + (s.detail ? ' · ' + s.detail : '');
+      list.appendChild(li);
+    });
+  }
+
+  async function pollTask() {
+    if (!taskId) return;
+    try {
+      const data = await api('/api/tasks/' + encodeURIComponent(taskId), { timeout: 8000 });
+      renderTask(data.task);
+      if (['succeeded', 'failed', 'cancelled'].includes(data.task.status)) {
+        clearInterval(taskPoll); taskPoll = null;
+      }
+    } catch (err) {
+      $('#taskStatus').className = 'task-status bad';
+      $('#taskStatus').textContent = '轮询失败：' + (err.message || err);
+    }
+  }
+
+  async function submitTask() {
+    const kind = $('#taskKind').value;
+    const text = $('#taskInput').value.trim();
+    if (!text) { toast('请输入任务内容'); return; }
+    let input = {};
+    if (kind === 'ask') input = { question: text };
+    else if (kind === 'generate') input = { query: text, filters: {} };
+    else input = { goal: text, max_steps: 4, confirm: 'reject' };
+    try {
+      const data = await api('/api/tasks', {
+        method: 'POST', timeout: 10000,
+        body: { kind: kind, input: input, session_id: taskSession() }
+      });
+      taskId = data.task.task_id;
+      localStorage.setItem('echomind.task_id', taskId);
+      renderTask(data.task);
+      if (taskPoll) clearInterval(taskPoll);
+      taskPoll = setInterval(pollTask, 700);
+    } catch (err) {
+      $('#taskStatus').className = 'task-status bad';
+      $('#taskStatus').textContent = '提交失败：' + (err.message || err);
+    }
+  }
+
+  async function cancelTask() {
+    if (!taskId) return;
+    try {
+      const data = await api('/api/tasks/' + encodeURIComponent(taskId) + '/cancel', { method: 'POST' });
+      renderTask(data.task);
+      $('#taskStatus').textContent += '（已请求取消）';
+    } catch (err) { toast('取消失败：' + err.message); }
+  }
+
+  async function retryTask() {
+    if (!taskId) return;
+    try {
+      const data = await api('/api/tasks/' + encodeURIComponent(taskId) + '/retry', { method: 'POST' });
+      taskId = data.task.task_id;
+      localStorage.setItem('echomind.task_id', taskId);
+      renderTask(data.task);
+      if (taskPoll) clearInterval(taskPoll);
+      taskPoll = setInterval(pollTask, 700);
+    } catch (err) { toast('重试失败：' + err.message); }
+  }
+
   /* ---------------- 健康检查 ---------------- */
   async function loadHealth() {
     try {
@@ -769,6 +884,9 @@
       if (e.key === 'Enter') ask();
     });
     $('#runHarness').addEventListener('click', runHarness);
+    $('#taskSubmit').addEventListener('click', submitTask);
+    $('#taskCancel').addEventListener('click', cancelTask);
+    $('#taskRetry').addEventListener('click', retryTask);
 
     $('#energy').addEventListener('input', (e) => {
       state.energy = Number(e.target.value);
@@ -823,10 +941,17 @@
     bindTabs();
     bindEvents();
     loadHealth();
+    if (taskId) { pollTask(); taskPoll = setInterval(pollTask, 1200); }
 
     const params = new URLSearchParams(location.search);
     if (params.has('demo')) {
       setTimeout(() => generate(false), 500);
+    }
+    if (params.has('task_demo')) {
+      switchTab('tasks');
+      $('#taskKind').value = 'ask';
+      $('#taskInput').value = '健身歌单的 BPM 和能量区间是多少？';
+      setTimeout(submitTask, 500);
     }
     if (params.has('harness_replay')) {
       switchTab('harness');
