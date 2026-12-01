@@ -95,6 +95,13 @@ RAG_PROMPT_V2 = """你是 EchoMind 的知识库问答模块。你只能依据“
 {question}
 """
 
+RAG_PROMPT_V3 = RAG_PROMPT_V2.replace(
+    "## 检索资料",
+    "7. 如果不同片段对同一个数字或规则给出不同说法，必须在 answer 中指出冲突，并把 sufficient 设为 false；不要自行选择一个数字继续回答。\n"
+    "8. 每个结论都要有紧邻的 [K#] 编号；不能只在段末挂一个编号。资料不足时不要补充背景知识。\n\n"
+    "## 检索资料",
+)
+
 DIRECT_PROMPT = """你是音乐知识问答助手。请直接回答用户问题，使用中文，2–5 句。
 只输出 JSON：{{"sufficient": true, "answer": "回答正文", "citations": [], "reason": "直接回答"}}
 不要引用任何资料编号。
@@ -142,7 +149,7 @@ def plan_messages(query: str, filters: dict, version: str = "v2") -> list[dict]:
 
 
 def rag_messages(question: str, context: str, version: str = "v2", history: list[dict] | None = None) -> list[dict]:
-    template = RAG_PROMPT_V1 if version == "v1" else RAG_PROMPT_V2
+    template = RAG_PROMPT_V1 if version == "v1" else (RAG_PROMPT_V2 if version == "v2" else RAG_PROMPT_V3)
     messages: list[dict] = [{"role": "system", "content": SYSTEM_JSON}]
     for turn in (history or [])[-4:]:
         role = turn.get("role")

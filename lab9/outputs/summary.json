@@ -1,0 +1,55 @@
+{
+  "settings": {
+    "base_url": "https://api.deepseek.com/v1/chat/completions",
+    "model": "deepseek-chat",
+    "temperature": 0.2,
+    "max_tokens": 900,
+    "timeout": 90.0,
+    "testset": "E:\\LZL\\文档\\deepseek-harness\\default-workspace\\ai-playlist\\lab9\\testset.json",
+    "case_count": 18,
+    "workers": 3,
+    "started_at": "2026-12-01T08:56:09+0800"
+  },
+  "versions": {
+    "baseline": {
+      "label": "基线 direct",
+      "k": 0,
+      "prompt": "direct-v1",
+      "total": 18,
+      "passed": 8,
+      "pass_rate": 0.444,
+      "avg_latency_ms": 1399,
+      "total_tokens": 3798,
+      "citation_eligible": 8,
+      "citation_ok": 0,
+      "citation_rate": 0.0
+    },
+    "iter1": {
+      "label": "第一轮 RAG v2/k4",
+      "k": 4,
+      "prompt": "v2",
+      "total": 18,
+      "passed": 16,
+      "pass_rate": 0.889,
+      "avg_latency_ms": 1220,
+      "total_tokens": 11493,
+      "citation_eligible": 8,
+      "citation_ok": 8,
+      "citation_rate": 1.0
+    },
+    "iter2": {
+      "label": "第二轮 RAG v3/k2",
+      "k": 2,
+      "prompt": "v3",
+      "total": 18,
+      "passed": 16,
+      "pass_rate": 0.889,
+      "avg_latency_ms": 1189,
+      "total_tokens": 11318,
+      "citation_eligible": 7,
+      "citation_ok": 7,
+      "citation_rate": 1.0
+    }
+  },
+  "stability_runs": 18
+}
