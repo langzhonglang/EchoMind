@@ -947,6 +947,11 @@
     if (params.has('demo')) {
       setTimeout(() => generate(false), 500);
     }
+    if (params.has('ask_demo')) {
+      switchTab('ask');
+      $('#question').value = '健身歌单的 BPM 和能量区间是多少？';
+      setTimeout(() => ask(), 500);
+    }
     if (params.has('ask_trace_demo')) {
       switchTab('ask');
       $('#question').value = '健身歌单的 BPM 和能量区间是多少？';
