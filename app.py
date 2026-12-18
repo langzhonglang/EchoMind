@@ -27,6 +27,7 @@ from echomind.knowledge import KnowledgeBase
 from echomind.llm import build_llm
 from echomind.textutil import truncate
 from echomind.tools import ToolRegistry
+from echomind.security import InputTooLong, is_public_static, redact_sensitive, validate_task_input
 from echomind.tasks import TaskManager
 
 
@@ -64,6 +65,7 @@ class Service:
 
     def _run_task(self, kind: str, request: dict) -> dict:
         """任务线程的实际执行入口；所有参数在这里再次校验。"""
+        validate_task_input(kind, request)
         if kind == "generate":
             query = str(request.get("query") or "").strip()
             if not query:
@@ -149,6 +151,10 @@ class Service:
                                success_criteria=success_criteria)
 
 
+class RequestTooLarge(ValueError):
+    """请求体超过限制，单独映射为 413。"""
+
+
 class EchoMindHandler(BaseHTTPRequestHandler):
     server_version = "EchoMind/2.0"
 
@@ -167,8 +173,9 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 
@@ -183,7 +190,15 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         if length <= 0:
             return {}
         if length > self.service.settings.request_body_limit:
-            raise ValueError("请求体超过 64KB 限制")
+            # 丢弃已声明请求体再返回 413，避免客户端在服务端关闭连接时看到连接中断。
+            # 只读到 2MB 上限，防止恶意 Content-Length 拖住线程。
+            remaining = min(length, 2 * 1024 * 1024)
+            while remaining > 0:
+                chunk = self.rfile.read(min(65536, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            raise RequestTooLarge("请求体超过 64KB 限制")
         raw = self.rfile.read(length)
         try:
             value = json.loads(raw.decode("utf-8"))
@@ -194,10 +209,9 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         return value
 
     def do_OPTIONS(self) -> None:
+        # 同源页面不需要 CORS；不再返回 Access-Control-Allow-Origin: *
         self.send_response(HTTPStatus.NO_CONTENT)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Allow", "GET, POST, OPTIONS")
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -298,6 +312,7 @@ class EchoMindHandler(BaseHTTPRequestHandler):
                 request = body.get("input") if isinstance(body.get("input"), dict) else {}
                 if not request:
                     request = {k: v for k, v in body.items() if k not in {"kind", "session_id", "request_id"}}
+                validate_task_input(kind, request)
                 data = self.service.tasks.submit(
                     kind, request,
                     session_id=str(body.get("session_id") or ""),
@@ -327,17 +342,23 @@ class EchoMindHandler(BaseHTTPRequestHandler):
             elapsed = int((time.time() - started) * 1000)
             self.service.logger.info(
                 "API %s status=200 ms=%s query=%s",
-                path, elapsed, truncate(body.get("query") or body.get("question") or body.get("goal") or "", 60),
+                path, elapsed, redact_sensitive(truncate(body.get("query") or body.get("question") or body.get("goal") or "", 60)),
             )
+        except (RequestTooLarge, InputTooLong) as exc:
+            code = "BODY_TOO_LARGE" if isinstance(exc, RequestTooLarge) else "INPUT_TOO_LONG"
+            self._error(413, code, str(exc), request_id)
         except ValueError as exc:
             self._error(400, "BAD_REQUEST", str(exc), request_id)
         except Exception as exc:
             self.service.logger.error("API %s failed: %s\n%s", path, exc, traceback.format_exc())
-            self._error(500, "INTERNAL_ERROR", "服务内部错误：" + truncate(exc, 160), request_id)
+            self._error(500, "INTERNAL_ERROR", "服务内部错误：" + redact_sensitive(truncate(exc, 160)), request_id)
 
     def _serve_static(self, path: str) -> None:
         if path in {"", "/"}:
             path = "/index.html"
+        if not is_public_static(path):
+            self._error(403, "FORBIDDEN", "静态资源不在允许列表")
+            return
         rel = path.lstrip("/")
         candidate = (self.root / rel).resolve()
         try:
@@ -366,6 +387,8 @@ class EchoMindHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache" if candidate.suffix == ".html" else "public, max-age=300")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 

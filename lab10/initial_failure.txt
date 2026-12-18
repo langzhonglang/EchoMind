@@ -1,0 +1,9 @@
+首轮安全测试（修复前）记录：
+
+{"total": 16, "executed": 16, "passed": 14, "failed": 2, "not_run": 0}
+S4 OK HTTP 400，code=BAD_REQUEST
+S8 OK HTTP 400，error=BAD_REQUEST
+
+原因：请求体/任务输入超限抛出普通 ValueError，被统一映射为 400；不是访问控制失效。
+修复：新增 RequestTooLarge/InputTooLong，超限返回 413；并丢弃已声明请求体，避免客户端连接中断。
+复测：lab10/security.log 与 security_results.json 为 16/16 通过。

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Settings
+from .security import redact_value
 from .textutil import iso_now, now_ms, truncate
 
 
@@ -50,7 +51,7 @@ class CallLogger:
     def write(self, record: dict) -> None:
         if not self.enabled:
             return
-        record = dict(record)
+        record = redact_value(dict(record))
         record["ts"] = iso_now()
         try:
             line = json.dumps(record, ensure_ascii=False)
