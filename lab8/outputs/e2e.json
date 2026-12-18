@@ -8,7 +8,7 @@
       "http": 202,
       "status": "succeeded",
       "answer": "根据知识库：两者不能互相替代：\n\n- 问“专注场景的能量区间”应查知识库； [K2] - 热血、健身：能量 80–100，BPM 120–150。 [K1] 以下是本项目曲库的策展参考，不是听觉实验结论，也不是对个体的诊断： - 深夜、孤独：能量 25–50，BPM 60–90。 [K1]",
-      "task_id": "task-20261130-164323-f00e60"
+      "task_id": "task-20261218-173301-b26012"
     },
     {
       "id": "E2",
@@ -16,7 +16,7 @@
       "http": 202,
       "status": "succeeded",
       "tracks": 8,
-      "task_id": "task-20261130-164323-ce232c"
+      "task_id": "task-20261218-173301-fb481f"
     },
     {
       "id": "E3",
@@ -27,7 +27,7 @@
         "code": "TASK_FAILED",
         "message": "question 不能为空"
       },
-      "task_id": "task-20261130-164323-1c5caf"
+      "task_id": "task-20261218-173302-6d45b4"
     },
     {
       "id": "E4",
@@ -49,13 +49,13 @@
       "cancel_http": 200,
       "cancel_requested": false,
       "status": "succeeded",
-      "task_id": "task-20261130-164323-83ae39"
+      "task_id": "task-20261218-173302-8f24a5"
     },
     {
       "id": "E7",
       "case": "会话任务列表",
       "http": 200,
-      "count": 9
+      "count": 19
     },
     {
       "id": "E8",
@@ -63,7 +63,7 @@
       "http": 202,
       "new_task": true,
       "status": "succeeded",
-      "task_id": "task-20261130-164323-d4d4e0"
+      "task_id": "task-20261218-173302-beee6c"
     },
     {
       "id": "E9",
