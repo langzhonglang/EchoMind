@@ -377,6 +377,8 @@
     validate: '校验输出',
     retrieve: '检索片段',
     generate: '生成回答',
+    direct_api_fallback: '直接回答',
+    llm_direct: '直接模型',
     validate_citations: '校验引用',
     guardrail: '范围检查'
   };
@@ -557,7 +559,9 @@
       });
       renderAnswer(data);
       renderTrace(data.agent_trace || [], data.metrics || {});
-      $('#statusText').textContent = data.sufficient ? '已生成带出处的回答' : '资料不足，已拒答';
+      $('#statusText').textContent = data.fallback_direct
+        ? (data.sufficient ? '知识库未命中，已调用模型直接回答（无知识库引用）' : '知识库未命中，模型也无法确认')
+        : (data.sufficient ? '已生成带出处的回答' : '资料不足，已拒答');
     } catch (err) {
       log('ERROR', '问答失败', { message: String(err.message || err) });
       $('#answerCard').hidden = false;
@@ -577,18 +581,23 @@
     $('#askEmpty').hidden = true;
     $('#answerCard').hidden = false;
     const status = $('#answerStatus');
-    status.classList.toggle('bad', !data.sufficient);
+    const direct = Boolean(data.fallback_direct);
+    status.classList.toggle('bad', !data.sufficient && !direct);
     const m = data.metrics || {};
-    status.textContent = data.sufficient
-      ? `依据 ${data.citations.length} 个知识片段回答 · ${((m.total_ms || 0) / 1000).toFixed(1)}s · ${m.model || m.provider || ''}`
-      : `资料不足，已拒答 · ${(m.total_ms / 1000).toFixed(1)}s`;
+    status.textContent = direct
+      ? `${data.sufficient ? '知识库未命中，模型直接回答' : '知识库未命中，模型也无法确认'} · ${((m.total_ms || 0) / 1000).toFixed(1)}s · ${m.model || m.provider || ''}`
+      : (data.sufficient
+        ? `依据 ${data.citations.length} 个知识片段回答 · ${((m.total_ms || 0) / 1000).toFixed(1)}s · ${m.model || m.provider || ''}`
+        : `资料不足，已拒答 · ${(m.total_ms / 1000).toFixed(1)}s`);
     $('#answerBody').innerHTML = withCitations(data.answer || '');
 
     const box = $('#citationList');
     box.innerHTML = '';
     const details = data.citation_details || data.hits || [];
     if (!details.length) {
-      box.innerHTML = '<div class="citation-item"><span>本次没有引用知识片段。</span></div>';
+      box.innerHTML = direct
+        ? '<div class="citation-item"><span>知识库未命中；以下为模型直接回答，未使用知识库引用，请自行核对。</span></div>'
+        : '<div class="citation-item"><span>本次没有引用知识片段。</span></div>';
       return;
     }
     details.forEach((c, i) => {

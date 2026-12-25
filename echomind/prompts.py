@@ -103,6 +103,8 @@ RAG_PROMPT_V3 = RAG_PROMPT_V2.replace(
 )
 
 DIRECT_PROMPT = """你是音乐知识问答助手。请直接回答用户问题，使用中文，2–5 句。
+不要编造具体歌曲、艺人、曲库数量或实验数据；不确定时明确说“不确定”，不要用猜测补全。
+不作医疗、法律、投资建议。
 只输出 JSON：{{"sufficient": true, "answer": "回答正文", "citations": [], "reason": "直接回答"}}
 不要引用任何资料编号。
 

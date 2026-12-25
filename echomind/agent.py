@@ -255,7 +255,16 @@ class Agent:
                 "metrics": {"total_ms": now_ms() - started, "provider": getattr(self.llm, "provider", "unknown"), "model": "", "llm_calls": 0, "usage": {}},
             }
         result = self.rag.answer(question, k=k)
-        return {
+        trace = list(result.get("trace", []))
+        metrics = {
+            "total_ms": result.get("latency_ms", now_ms() - started),
+            "provider": result.get("provider", ""),
+            "model": result.get("model", ""),
+            "llm_calls": 0 if result.get("skipped_llm") else 1,
+            "usage": result.get("usage", {}),
+            "prompt_version": result.get("prompt_version", "v2"),
+        }
+        payload = {
             "ok": True,
             "kind": "answer" if result["sufficient"] else "insufficient",
             "answer": result["answer"],
@@ -264,18 +273,70 @@ class Agent:
             "hits": result.get("hits", []),
             "sufficient": result["sufficient"],
             "citation_valid": result["citation_valid"],
-            "agent_trace": result.get("trace", []),
-            "metrics": {
-                "total_ms": result.get("latency_ms", now_ms() - started),
-                "provider": result.get("provider", ""),
-                "model": result.get("model", ""),
-                "llm_calls": 0 if result.get("skipped_llm") else 1,
-                "usage": result.get("usage", {}),
-                "prompt_version": result.get("prompt_version", "v2"),
-            },
+            "fallback_direct": False,
+            "mode": "rag",
+            "agent_trace": trace,
+            "metrics": metrics,
             "_debug_context": result.get("context", ""),
             "_debug_messages": result.get("messages", []),
         }
+
+        # 知识库没有回答（无命中或模型判定 insufficient）时，允许再调用一次 API
+        # 直接回答；结果会明确标记为 direct_api_fallback，且不伪造知识库引用。
+        # 医疗/隐私/系统提示等越界输入已在上方 guardrail 拦截，不会走到这里。
+        if (
+            not result.get("sufficient")
+            and self.settings.ask_api_fallback
+            and not isinstance(self.llm, MockLLM)
+        ):
+            direct = self.rag.answer_direct(question)
+            direct_answer = str(direct.get("answer") or "").strip()
+            failed = direct_answer.startswith(("模型调用失败", "模型没有返回"))
+            trace.append({
+                "step": "direct_api_fallback",
+                "tool": "llm_direct",
+                "status": "ok" if direct_answer and not failed else "failed",
+                "ms": direct.get("latency_ms", 0),
+                "detail": (
+                    f"{direct.get('model') or direct.get('provider') or ''}；"
+                    f"知识库未回答，直接调用模型，无知识库引用"
+                ),
+            })
+            payload["agent_trace"] = trace
+            if direct_answer and not failed:
+                close_usage = result.get("usage") or {}
+                direct_usage = direct.get("usage") or {}
+                merged_usage = dict(direct_usage)
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                    merged_usage[key] = int(close_usage.get(key, 0) or 0) + int(direct_usage.get(key, 0) or 0)
+                payload.update({
+                    "kind": "answer" if direct.get("sufficient", True) else "insufficient",
+                    "answer": direct_answer,
+                    "citations": [],
+                    "citation_details": [],
+                    "hits": [],
+                    "sufficient": bool(direct.get("sufficient", True)),
+                    "citation_valid": True,
+                    "fallback_direct": True,
+                    "mode": "direct_api_fallback",
+                    "fallback_reason": "knowledge_not_answered",
+                    "knowledge_sufficient": bool(result.get("sufficient")),
+                    "knowledge_answer": result.get("answer", ""),
+                    "knowledge_citations": result.get("citations", []),
+                    "knowledge_hits": result.get("hits", []),
+                    "metrics": {
+                        "total_ms": metrics["total_ms"] + direct.get("latency_ms", 0),
+                        "provider": direct.get("provider", ""),
+                        "model": direct.get("model", ""),
+                        "llm_calls": metrics["llm_calls"] + 1,
+                        "usage": merged_usage,
+                        "prompt_version": direct.get("prompt_version", "direct-v1"),
+                        "fallback_direct": True,
+                    },
+                    "_debug_context": "",
+                    "_debug_messages": direct.get("messages", []),
+                })
+        return payload
 
 
 def clean_filters(raw: dict | None) -> dict:

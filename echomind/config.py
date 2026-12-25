@@ -65,6 +65,7 @@ class Settings:
     top_k: int = 4
     fallback_to_mock: bool = True
     compose_with_llm: bool = False
+    ask_api_fallback: bool = True
     log_prompts: bool = False
     log_dir: Path = ROOT / "logs"
     knowledge_dir: Path = ROOT / "knowledge"
@@ -123,6 +124,7 @@ def load_settings(root: Path | None = None) -> Settings:
         top_k=_env_int("ECHOMIND_TOP_K", 4),
         fallback_to_mock=_env_bool("ECHOMIND_FALLBACK", True),
         compose_with_llm=_env_bool("ECHOMIND_COMPOSE_LLM", False),
+        ask_api_fallback=_env_bool("ECHOMIND_ASK_FALLBACK", True),
         log_prompts=_env_bool("ECHOMIND_LOG_PROMPTS", False),
         log_dir=root / "logs",
         knowledge_dir=root / "knowledge",

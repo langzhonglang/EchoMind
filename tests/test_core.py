@@ -150,6 +150,20 @@ class _InvalidCitationLLM:
         return LLMResponse(content=content, model="fake", provider="cloud", latency_ms=1, usage={})
 
 
+class _DirectAnswerLLM:
+    provider = "cloud"
+    last_model = "fake-direct"
+
+    def complete(self, *args, **kwargs):
+        content = json.dumps({
+            "sufficient": True,
+            "answer": "这是模型直接回答：知识库没有覆盖该问题。",
+            "citations": [],
+            "reason": "direct",
+        }, ensure_ascii=False)
+        return LLMResponse(content=content, model="fake-direct", provider="cloud", latency_ms=100, usage={})
+
+
 class PromptTest(unittest.TestCase):
     def test_v1_template_can_render(self):
         messages = plan_messages("深夜写代码", {"count": 8}, version="v1")
@@ -227,6 +241,16 @@ class AgentTest(unittest.TestCase):
         self.assertTrue(result["sufficient"])
         self.assertTrue(result["citations"])
         self.assertTrue(result["citation_valid"])
+
+    def test_ask_falls_back_to_direct_api_when_knowledge_misses(self):
+        settings = mock_settings()
+        agent = Agent(settings, self.catalog, self.kb, _DirectAnswerLLM())
+        result = agent.ask("火星土壤样本的矿物成分")
+        self.assertTrue(result["fallback_direct"])
+        self.assertEqual(result["mode"], "direct_api_fallback")
+        self.assertEqual(result["citations"], [])
+        self.assertIn("模型直接回答", result["answer"])
+        self.assertTrue(any(x["step"] == "direct_api_fallback" for x in result["agent_trace"]))
 
 
 class ApiTest(unittest.TestCase):
